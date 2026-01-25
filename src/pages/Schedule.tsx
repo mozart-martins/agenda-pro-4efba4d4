@@ -173,8 +173,18 @@ export default function Schedule() {
                     <PopoverContent className="w-auto p-0" align="start">
                       <Calendar
                         mode="single"
-                        selected={formData.date ? new Date(formData.date) : undefined}
-                        onSelect={(date) => date && setFormData({ ...formData, date: date.toISOString().split('T')[0] })}
+                        selected={formData.date ? (() => {
+                          const [year, month, day] = formData.date.split('-').map(Number);
+                          return new Date(year, month - 1, day);
+                        })() : undefined}
+                        onSelect={(date) => {
+                          if (date) {
+                            const year = date.getFullYear();
+                            const month = String(date.getMonth() + 1).padStart(2, '0');
+                            const day = String(date.getDate()).padStart(2, '0');
+                            setFormData({ ...formData, date: `${year}-${month}-${day}` });
+                          }
+                        }}
                         initialFocus
                         className="pointer-events-auto"
                       />
