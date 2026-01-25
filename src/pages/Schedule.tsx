@@ -41,15 +41,30 @@ const statusOptions = [
   { value: 'cancelled', label: 'Cancelado' },
 ];
 
+// Função auxiliar para formatar data local como YYYY-MM-DD
+const formatLocalDate = (date: Date): string => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+// Função auxiliar para parsear string YYYY-MM-DD para Date local
+const parseLocalDate = (dateStr: string): Date => {
+  const [year, month, day] = dateStr.split('-').map(Number);
+  return new Date(year, month - 1, day);
+};
+
 export default function Schedule() {
   const { appointments, patients, professionals, addAppointment, deleteAppointment, currentClinic } = useClinic();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [formData, setFormData] = useState({
     patientId: '',
     professionalId: '',
-    date: new Date().toISOString().split('T')[0],
+    date: formatLocalDate(new Date()),
     startTime: '09:00',
     endTime: '10:00',
     status: 'scheduled' as const,
@@ -60,7 +75,7 @@ export default function Schedule() {
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
   const getAppointmentsForDay = (date: Date) => {
-    const dateStr = date.toISOString().split('T')[0];
+    const dateStr = formatLocalDate(date);
     return appointments.filter(a => a.date === dateStr);
   };
 
@@ -72,7 +87,7 @@ export default function Schedule() {
     setFormData({
       patientId: '',
       professionalId: '',
-      date: new Date().toISOString().split('T')[0],
+      date: formatLocalDate(new Date()),
       startTime: '09:00',
       endTime: '10:00',
       status: 'scheduled',
@@ -157,7 +172,7 @@ export default function Schedule() {
 
                 <div className="space-y-2">
                   <Label>Data</Label>
-                  <Popover>
+                  <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
                     <PopoverTrigger asChild>
                       <Button
                         variant="outline"
@@ -167,22 +182,17 @@ export default function Schedule() {
                         )}
                       >
                         <CalendarIcon className="mr-2 h-4 w-4" />
-                        {formData.date ? format(new Date(formData.date), "PPP", { locale: ptBR }) : "Selecione a data"}
+                        {formData.date ? format(parseLocalDate(formData.date), "PPP", { locale: ptBR }) : "Selecione a data"}
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-0" align="start">
                       <Calendar
                         mode="single"
-                        selected={formData.date ? (() => {
-                          const [year, month, day] = formData.date.split('-').map(Number);
-                          return new Date(year, month - 1, day);
-                        })() : undefined}
+                        selected={formData.date ? parseLocalDate(formData.date) : undefined}
                         onSelect={(date) => {
                           if (date) {
-                            const year = date.getFullYear();
-                            const month = String(date.getMonth() + 1).padStart(2, '0');
-                            const day = String(date.getDate()).padStart(2, '0');
-                            setFormData({ ...formData, date: `${year}-${month}-${day}` });
+                            setFormData({ ...formData, date: formatLocalDate(date) });
+                            setIsCalendarOpen(false);
                           }
                         }}
                         initialFocus
