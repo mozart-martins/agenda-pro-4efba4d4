@@ -41,3 +41,15 @@ export interface Appointment {
   notes: string;
   createdAt: Date;
 }
+
+export interface MedicalRecord {
+  id: string;
+  clinicId: string;
+  patientId: string;
+  patientData: string;
+  initialComplaint: string;
+  demandEvaluation: string;
+  sessionNotes: string;
+  createdAt: Date;
+  updatedAt: Date;
+}

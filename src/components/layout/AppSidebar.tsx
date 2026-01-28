@@ -1,4 +1,4 @@
-import { Calendar, Users, UserCog, LayoutDashboard, Settings, Building2 } from 'lucide-react';
+import { Calendar, Users, UserCog, LayoutDashboard, Settings, Building2, ClipboardList } from 'lucide-react';
 import { NavLink } from '@/components/NavLink';
 import {
   Sidebar,
