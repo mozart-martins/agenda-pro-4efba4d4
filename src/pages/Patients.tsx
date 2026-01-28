@@ -13,7 +13,8 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Plus, Search, Phone, Mail, Calendar, MoreVertical, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Search, Phone, Mail, Calendar, MoreVertical, Pencil, Trash2, FileText } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,6 +25,7 @@ import { toast } from 'sonner';
 
 export default function Patients() {
   const { patients, addPatient, updatePatient, deletePatient, currentClinic } = useClinic();
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingPatient, setEditingPatient] = useState<string | null>(null);
@@ -216,6 +218,15 @@ export default function Patients() {
                       <span>{new Date(patient.birthDate).toLocaleDateString('pt-BR')}</span>
                     </div>
                   )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full mt-3"
+                    onClick={() => navigate(`/prontuario/${patient.id}`)}
+                  >
+                    <FileText className="w-4 h-4 mr-2" />
+                    Acessar Prontuário
+                  </Button>
                 </div>
               </CardContent>
             </Card>
