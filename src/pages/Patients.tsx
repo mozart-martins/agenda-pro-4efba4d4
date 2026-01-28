@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Plus, Search, Phone, Mail, Calendar, MoreVertical, Pencil, Trash2, FileText } from 'lucide-react';
+import { Plus, Search, Phone, Mail, Calendar, MoreVertical, Pencil, Trash2, FileText, IdCard } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import {
   DropdownMenu,
@@ -33,6 +33,7 @@ export default function Patients() {
     name: '',
     email: '',
     phone: '',
+    cpf: '',
     birthDate: '',
     notes: '',
   });
@@ -53,7 +54,7 @@ export default function Patients() {
     }
     setIsDialogOpen(false);
     setEditingPatient(null);
-    setFormData({ name: '', email: '', phone: '', birthDate: '', notes: '' });
+    setFormData({ name: '', email: '', phone: '', cpf: '', birthDate: '', notes: '' });
   };
 
   const handleEdit = (patient: typeof patients[0]) => {
@@ -62,6 +63,7 @@ export default function Patients() {
       name: patient.name,
       email: patient.email,
       phone: patient.phone,
+      cpf: patient.cpf,
       birthDate: patient.birthDate,
       notes: patient.notes,
     });
@@ -92,7 +94,7 @@ export default function Patients() {
             setIsDialogOpen(open);
             if (!open) {
               setEditingPatient(null);
-              setFormData({ name: '', email: '', phone: '', birthDate: '', notes: '' });
+              setFormData({ name: '', email: '', phone: '', cpf: '', birthDate: '', notes: '' });
             }
           }}>
             <DialogTrigger asChild>
@@ -136,14 +138,25 @@ export default function Patients() {
                     />
                   </div>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="birthDate">Data de Nascimento</Label>
-                  <Input
-                    id="birthDate"
-                    type="date"
-                    value={formData.birthDate}
-                    onChange={(e) => setFormData({ ...formData, birthDate: e.target.value })}
-                  />
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="cpf">CPF</Label>
+                    <Input
+                      id="cpf"
+                      placeholder="000.000.000-00"
+                      value={formData.cpf}
+                      onChange={(e) => setFormData({ ...formData, cpf: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="birthDate">Data de Nascimento</Label>
+                    <Input
+                      id="birthDate"
+                      type="date"
+                      value={formData.birthDate}
+                      onChange={(e) => setFormData({ ...formData, birthDate: e.target.value })}
+                    />
+                  </div>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="notes">Observações</Label>
@@ -211,6 +224,10 @@ export default function Patients() {
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Phone className="w-4 h-4" />
                     <span>{patient.phone || 'Não informado'}</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <IdCard className="w-4 h-4" />
+                    <span>{patient.cpf || 'Não informado'}</span>
                   </div>
                   {patient.birthDate && (
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">

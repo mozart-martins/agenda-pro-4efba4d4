@@ -24,6 +24,7 @@ export interface Patient {
   name: string;
   email: string;
   phone: string;
+  cpf: string;
   birthDate: string;
   notes: string;
   createdAt: Date;
