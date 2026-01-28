@@ -9,6 +9,7 @@ import Schedule from "./pages/Schedule";
 import Patients from "./pages/Patients";
 import Professionals from "./pages/Professionals";
 import Settings from "./pages/Settings";
+import MedicalRecord from "./pages/MedicalRecord";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -26,6 +27,7 @@ const App = () => (
             <Route path="/pacientes" element={<Patients />} />
             <Route path="/profissionais" element={<Professionals />} />
             <Route path="/configuracoes" element={<Settings />} />
+            <Route path="/prontuario/:patientId" element={<MedicalRecord />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

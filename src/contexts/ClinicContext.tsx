@@ -1,11 +1,12 @@
 import React, { createContext, useContext, useState, ReactNode } from 'react';
-import { Clinic, Professional, Patient, Appointment } from '@/types';
+import { Clinic, Professional, Patient, Appointment, MedicalRecord } from '@/types';
 
 interface ClinicContextType {
   currentClinic: Clinic | null;
   professionals: Professional[];
   patients: Patient[];
   appointments: Appointment[];
+  medicalRecords: MedicalRecord[];
   setCurrentClinic: (clinic: Clinic | null) => void;
   addProfessional: (professional: Omit<Professional, 'id' | 'createdAt'>) => void;
   updateProfessional: (id: string, professional: Partial<Professional>) => void;
@@ -16,6 +17,10 @@ interface ClinicContextType {
   addAppointment: (appointment: Omit<Appointment, 'id' | 'createdAt'>) => void;
   updateAppointment: (id: string, appointment: Partial<Appointment>) => void;
   deleteAppointment: (id: string) => void;
+  addMedicalRecord: (record: Omit<MedicalRecord, 'id' | 'createdAt' | 'updatedAt'>) => void;
+  updateMedicalRecord: (id: string, record: Partial<MedicalRecord>) => void;
+  deleteMedicalRecord: (id: string) => void;
+  getMedicalRecordByPatient: (patientId: string) => MedicalRecord | undefined;
 }
 
 const ClinicContext = createContext<ClinicContextType | undefined>(undefined);
@@ -105,11 +110,14 @@ const mockAppointments: Appointment[] = [
   },
 ];
 
+const mockMedicalRecords: MedicalRecord[] = [];
+
 export function ClinicProvider({ children }: { children: ReactNode }) {
   const [currentClinic, setCurrentClinic] = useState<Clinic | null>(mockClinic);
   const [professionals, setProfessionals] = useState<Professional[]>(mockProfessionals);
   const [patients, setPatients] = useState<Patient[]>(mockPatients);
   const [appointments, setAppointments] = useState<Appointment[]>(mockAppointments);
+  const [medicalRecords, setMedicalRecords] = useState<MedicalRecord[]>(mockMedicalRecords);
 
   const addProfessional = (professional: Omit<Professional, 'id' | 'createdAt'>) => {
     setProfessionals([...professionals, { ...professional, id: generateId(), createdAt: new Date() }]);
@@ -147,6 +155,23 @@ export function ClinicProvider({ children }: { children: ReactNode }) {
     setAppointments(appointments.filter(a => a.id !== id));
   };
 
+  const addMedicalRecord = (record: Omit<MedicalRecord, 'id' | 'createdAt' | 'updatedAt'>) => {
+    const now = new Date();
+    setMedicalRecords([...medicalRecords, { ...record, id: generateId(), createdAt: now, updatedAt: now }]);
+  };
+
+  const updateMedicalRecord = (id: string, data: Partial<MedicalRecord>) => {
+    setMedicalRecords(medicalRecords.map(r => r.id === id ? { ...r, ...data, updatedAt: new Date() } : r));
+  };
+
+  const deleteMedicalRecord = (id: string) => {
+    setMedicalRecords(medicalRecords.filter(r => r.id !== id));
+  };
+
+  const getMedicalRecordByPatient = (patientId: string) => {
+    return medicalRecords.find(r => r.patientId === patientId);
+  };
+
   return (
     <ClinicContext.Provider
       value={{
@@ -154,6 +179,7 @@ export function ClinicProvider({ children }: { children: ReactNode }) {
         professionals,
         patients,
         appointments,
+        medicalRecords,
         setCurrentClinic,
         addProfessional,
         updateProfessional,
@@ -164,6 +190,10 @@ export function ClinicProvider({ children }: { children: ReactNode }) {
         addAppointment,
         updateAppointment,
         deleteAppointment,
+        addMedicalRecord,
+        updateMedicalRecord,
+        deleteMedicalRecord,
+        getMedicalRecordByPatient,
       }}
     >
       {children}

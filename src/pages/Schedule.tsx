@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { useClinic } from '@/contexts/ClinicContext';
 import { Button } from '@/components/ui/button';
@@ -11,7 +12,6 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -21,13 +21,14 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Calendar } from '@/components/ui/calendar';
-import { Plus, ChevronLeft, ChevronRight, Clock, User, Trash2 } from 'lucide-react';
+import { Plus, ChevronLeft, ChevronRight, Clock, User, Trash2, FileText } from 'lucide-react';
 import { format, addDays, startOfWeek, isSameDay } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { CalendarIcon } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 const timeSlots = [
   '08:00', '09:00', '10:00', '11:00', '12:00', '13:00',
@@ -56,6 +57,7 @@ const parseLocalDate = (dateStr: string): Date => {
 };
 
 export default function Schedule() {
+  const navigate = useNavigate();
   const { appointments, patients, professionals, addAppointment, deleteAppointment, currentClinic } = useClinic();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -95,9 +97,14 @@ export default function Schedule() {
     });
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
     deleteAppointment(id);
     toast.success('Consulta removida com sucesso!');
+  };
+
+  const handleOpenMedicalRecord = (patientId: string) => {
+    navigate(`/prontuario/${patientId}`);
   };
 
   const prevWeek = () => setCurrentDate(addDays(currentDate, -7));
@@ -320,19 +327,36 @@ export default function Schedule() {
                           return (
                             <div
                               key={appointment.id}
-                              className="p-2 rounded-lg text-xs group relative"
+                              className="p-2 rounded-lg text-xs group relative cursor-pointer hover:shadow-md transition-shadow"
                               style={{
                                 backgroundColor: `${professional?.color}20` || '#2D959620',
                                 borderLeft: `3px solid ${professional?.color || '#2D9596'}`,
                               }}
+                              onClick={() => handleOpenMedicalRecord(appointment.patientId)}
                             >
-                              <button
-                                onClick={() => handleDelete(appointment.id)}
-                                className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity p-1 hover:bg-destructive/10 rounded"
-                              >
-                                <Trash2 className="w-3 h-3 text-destructive" />
-                              </button>
-                              <div className="font-medium truncate pr-4">
+                              <div className="absolute top-1 right-1 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleOpenMedicalRecord(appointment.patientId);
+                                      }}
+                                      className="p-1 hover:bg-primary/10 rounded"
+                                    >
+                                      <FileText className="w-3 h-3 text-primary" />
+                                    </button>
+                                  </TooltipTrigger>
+                                  <TooltipContent>Abrir Prontuário</TooltipContent>
+                                </Tooltip>
+                                <button
+                                  onClick={(e) => handleDelete(appointment.id, e)}
+                                  className="p-1 hover:bg-destructive/10 rounded"
+                                >
+                                  <Trash2 className="w-3 h-3 text-destructive" />
+                                </button>
+                              </div>
+                              <div className="font-medium truncate pr-10">
                                 {patient?.name || 'Paciente'}
                               </div>
                               <div className="flex items-center gap-1 text-muted-foreground mt-1">
