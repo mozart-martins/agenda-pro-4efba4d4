@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Calendar } from '@/components/ui/calendar';
-import { Plus, ChevronLeft, ChevronRight, Clock, User, Trash2, FileText } from 'lucide-react';
+import { Plus, ChevronLeft, ChevronRight, Clock, User, Trash2, FileText, Pencil } from 'lucide-react';
 import { format, addDays, startOfWeek, isSameDay } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { toast } from 'sonner';
@@ -58,18 +58,19 @@ const parseLocalDate = (dateStr: string): Date => {
 
 export default function Schedule() {
   const navigate = useNavigate();
-  const { appointments, patients, professionals, addAppointment, deleteAppointment, currentClinic } = useClinic();
+  const { appointments, patients, professionals, addAppointment, updateAppointment, deleteAppointment, currentClinic } = useClinic();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const [editingAppointment, setEditingAppointment] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     patientId: '',
     professionalId: '',
     date: formatLocalDate(new Date()),
     startTime: '09:00',
     endTime: '10:00',
-    status: 'scheduled' as const,
+    status: 'scheduled' as 'scheduled' | 'confirmed' | 'completed' | 'cancelled',
     notes: '',
   });
 
@@ -83,9 +84,15 @@ export default function Schedule() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    addAppointment({ ...formData, clinicId: currentClinic?.id || '' });
-    toast.success('Consulta agendada com sucesso!');
+    if (editingAppointment) {
+      updateAppointment(editingAppointment, { ...formData, clinicId: currentClinic?.id || '' });
+      toast.success('Consulta atualizada com sucesso!');
+    } else {
+      addAppointment({ ...formData, clinicId: currentClinic?.id || '' });
+      toast.success('Consulta agendada com sucesso!');
+    }
     setIsDialogOpen(false);
+    setEditingAppointment(null);
     setFormData({
       patientId: '',
       professionalId: '',
@@ -95,6 +102,20 @@ export default function Schedule() {
       status: 'scheduled',
       notes: '',
     });
+  };
+
+  const handleEditAppointment = (appointment: typeof appointments[0]) => {
+    setEditingAppointment(appointment.id);
+    setFormData({
+      patientId: appointment.patientId,
+      professionalId: appointment.professionalId,
+      date: appointment.date,
+      startTime: appointment.startTime,
+      endTime: appointment.endTime,
+      status: appointment.status,
+      notes: appointment.notes || '',
+    });
+    setIsDialogOpen(true);
   };
 
   const handleDelete = (id: string, e: React.MouseEvent) => {
@@ -127,7 +148,21 @@ export default function Schedule() {
             </Button>
           </div>
 
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <Dialog open={isDialogOpen} onOpenChange={(open) => {
+            setIsDialogOpen(open);
+            if (!open) {
+              setEditingAppointment(null);
+              setFormData({
+                patientId: '',
+                professionalId: '',
+                date: formatLocalDate(new Date()),
+                startTime: '09:00',
+                endTime: '10:00',
+                status: 'scheduled',
+                notes: '',
+              });
+            }
+          }}>
             <DialogTrigger asChild>
               <Button className="gradient-primary text-primary-foreground">
                 <Plus className="w-4 h-4 mr-2" />
@@ -136,7 +171,7 @@ export default function Schedule() {
             </DialogTrigger>
             <DialogContent className="sm:max-w-md">
               <DialogHeader>
-                <DialogTitle>Agendar Consulta</DialogTitle>
+                <DialogTitle>{editingAppointment ? 'Editar Consulta' : 'Agendar Consulta'}</DialogTitle>
               </DialogHeader>
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="space-y-2">
@@ -281,7 +316,7 @@ export default function Schedule() {
                     Cancelar
                   </Button>
                   <Button type="submit" className="flex-1 gradient-primary text-primary-foreground">
-                    Agendar
+                    {editingAppointment ? 'Salvar' : 'Agendar'}
                   </Button>
                 </div>
               </form>
@@ -327,14 +362,15 @@ export default function Schedule() {
                           return (
                             <div
                               key={appointment.id}
-                              className="p-2 rounded-lg text-xs group relative cursor-pointer hover:shadow-md transition-shadow"
+                              className="p-2 rounded-lg text-xs group cursor-pointer hover:shadow-md transition-shadow"
                               style={{
                                 backgroundColor: `${professional?.color}20` || '#2D959620',
                                 borderLeft: `3px solid ${professional?.color || '#2D9596'}`,
                               }}
                               onClick={() => handleOpenMedicalRecord(appointment.patientId)}
                             >
-                              <div className="absolute top-1 right-1 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                              {/* Action buttons at top */}
+                              <div className="flex justify-end gap-1 mb-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                 <Tooltip>
                                   <TooltipTrigger asChild>
                                     <button
@@ -349,19 +385,39 @@ export default function Schedule() {
                                   </TooltipTrigger>
                                   <TooltipContent>Abrir Prontuário</TooltipContent>
                                 </Tooltip>
-                                <button
-                                  onClick={(e) => handleDelete(appointment.id, e)}
-                                  className="p-1 hover:bg-destructive/10 rounded"
-                                >
-                                  <Trash2 className="w-3 h-3 text-destructive" />
-                                </button>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleEditAppointment(appointment);
+                                      }}
+                                      className="p-1 hover:bg-primary/10 rounded"
+                                    >
+                                      <Pencil className="w-3 h-3 text-primary" />
+                                    </button>
+                                  </TooltipTrigger>
+                                  <TooltipContent>Editar Consulta</TooltipContent>
+                                </Tooltip>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <button
+                                      onClick={(e) => handleDelete(appointment.id, e)}
+                                      className="p-1 hover:bg-destructive/10 rounded"
+                                    >
+                                      <Trash2 className="w-3 h-3 text-destructive" />
+                                    </button>
+                                  </TooltipTrigger>
+                                  <TooltipContent>Excluir Consulta</TooltipContent>
+                                </Tooltip>
                               </div>
-                              <div className="font-medium truncate pr-10">
+                              {/* Appointment data at bottom */}
+                              <div className="font-medium truncate">
                                 {patient?.name || 'Paciente'}
                               </div>
                               <div className="flex items-center gap-1 text-muted-foreground mt-1">
                                 <Clock className="w-3 h-3" />
-                                {appointment.startTime}
+                                {appointment.startTime} - {appointment.endTime}
                               </div>
                               <div className="flex items-center gap-1 text-muted-foreground">
                                 <User className="w-3 h-3" />
