@@ -421,7 +421,7 @@ export default function Schedule() {
                               </div>
                               <div className="flex items-center gap-1 text-muted-foreground">
                                 <User className="w-3 h-3" />
-                                <span className="truncate">{professional?.name?.split(' ')[0]}</span>
+                                <span className="truncate">{professional?.name || 'Profissional'}</span>
                               </div>
                             </div>
                           );
