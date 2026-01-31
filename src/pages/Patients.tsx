@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { useClinic } from '@/contexts/ClinicContext';
+import { usePatients } from '@/hooks/useClinicData';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Plus, Search, Phone, Mail, Calendar, MoreVertical, Pencil, Trash2, FileText, IdCard } from 'lucide-react';
+import { Plus, Search, Phone, Mail, Calendar, MoreVertical, Pencil, Trash2, FileText, IdCard, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import {
   DropdownMenu,
@@ -21,10 +21,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { toast } from 'sonner';
 
 export default function Patients() {
-  const { patients, addPatient, updatePatient, deletePatient, currentClinic } = useClinic();
+  const { patients, addPatient, updatePatient, deletePatient, isLoading } = usePatients();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -34,46 +33,53 @@ export default function Patients() {
     email: '',
     phone: '',
     cpf: '',
-    birthDate: '',
+    birth_date: '',
     notes: '',
   });
 
   const filteredPatients = patients.filter(p =>
     p.name.toLowerCase().includes(search.toLowerCase()) ||
-    p.email.toLowerCase().includes(search.toLowerCase())
+    (p.email?.toLowerCase().includes(search.toLowerCase()) ?? false)
   );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (editingPatient) {
-      updatePatient(editingPatient, formData);
-      toast.success('Paciente atualizado com sucesso!');
+      updatePatient({ id: editingPatient, ...formData });
     } else {
-      addPatient({ ...formData, clinicId: currentClinic?.id || '' });
-      toast.success('Paciente cadastrado com sucesso!');
+      addPatient(formData);
     }
     setIsDialogOpen(false);
     setEditingPatient(null);
-    setFormData({ name: '', email: '', phone: '', cpf: '', birthDate: '', notes: '' });
+    setFormData({ name: '', email: '', phone: '', cpf: '', birth_date: '', notes: '' });
   };
 
   const handleEdit = (patient: typeof patients[0]) => {
     setEditingPatient(patient.id);
     setFormData({
       name: patient.name,
-      email: patient.email,
-      phone: patient.phone,
-      cpf: patient.cpf,
-      birthDate: patient.birthDate,
-      notes: patient.notes,
+      email: patient.email || '',
+      phone: patient.phone || '',
+      cpf: patient.cpf || '',
+      birth_date: patient.birth_date || '',
+      notes: patient.notes || '',
     });
     setIsDialogOpen(true);
   };
 
   const handleDelete = (id: string) => {
     deletePatient(id);
-    toast.success('Paciente removido com sucesso!');
   };
+
+  if (isLoading) {
+    return (
+      <AppLayout title="Pacientes" subtitle="Gerencie os pacientes da clínica">
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
+      </AppLayout>
+    );
+  }
 
   return (
     <AppLayout title="Pacientes" subtitle="Gerencie os pacientes da clínica">
@@ -94,7 +100,7 @@ export default function Patients() {
             setIsDialogOpen(open);
             if (!open) {
               setEditingPatient(null);
-              setFormData({ name: '', email: '', phone: '', cpf: '', birthDate: '', notes: '' });
+              setFormData({ name: '', email: '', phone: '', cpf: '', birth_date: '', notes: '' });
             }
           }}>
             <DialogTrigger asChild>
@@ -149,12 +155,12 @@ export default function Patients() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="birthDate">Data de Nascimento</Label>
+                    <Label htmlFor="birth_date">Data de Nascimento</Label>
                     <Input
-                      id="birthDate"
+                      id="birth_date"
                       type="date"
-                      value={formData.birthDate}
-                      onChange={(e) => setFormData({ ...formData, birthDate: e.target.value })}
+                      value={formData.birth_date}
+                      onChange={(e) => setFormData({ ...formData, birth_date: e.target.value })}
                     />
                   </div>
                 </div>
@@ -229,10 +235,10 @@ export default function Patients() {
                     <IdCard className="w-4 h-4" />
                     <span>{patient.cpf || 'Não informado'}</span>
                   </div>
-                  {patient.birthDate && (
+                  {patient.birth_date && (
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <Calendar className="w-4 h-4" />
-                      <span>{new Date(patient.birthDate).toLocaleDateString('pt-BR')}</span>
+                      <span>{new Date(patient.birth_date).toLocaleDateString('pt-BR')}</span>
                     </div>
                   )}
                   <Button

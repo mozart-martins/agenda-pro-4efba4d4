@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { useClinic } from '@/contexts/ClinicContext';
+import { useProfessionals } from '@/hooks/useClinicData';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
@@ -12,14 +12,13 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { Plus, Search, Phone, Mail, Briefcase, MoreVertical, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Search, Phone, Mail, Briefcase, MoreVertical, Pencil, Trash2, Loader2 } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { toast } from 'sonner';
 
 const colorOptions = [
   '#2D9596', '#4A9B7F', '#7C93C3', '#9D76C1', '#E07A5F',
@@ -27,7 +26,7 @@ const colorOptions = [
 ];
 
 export default function Professionals() {
-  const { professionals, addProfessional, updateProfessional, deleteProfessional, currentClinic } = useClinic();
+  const { professionals, addProfessional, updateProfessional, deleteProfessional, isLoading } = useProfessionals();
   const [search, setSearch] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingProfessional, setEditingProfessional] = useState<string | null>(null);
@@ -37,43 +36,52 @@ export default function Professionals() {
     phone: '',
     specialty: '',
     color: colorOptions[0],
+    user_id: null as string | null,
   });
 
   const filteredProfessionals = professionals.filter(p =>
     p.name.toLowerCase().includes(search.toLowerCase()) ||
-    p.specialty.toLowerCase().includes(search.toLowerCase())
+    (p.specialty?.toLowerCase().includes(search.toLowerCase()) ?? false)
   );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (editingProfessional) {
-      updateProfessional(editingProfessional, formData);
-      toast.success('Profissional atualizado com sucesso!');
+      updateProfessional({ id: editingProfessional, ...formData });
     } else {
-      addProfessional({ ...formData, clinicId: currentClinic?.id || '' });
-      toast.success('Profissional cadastrado com sucesso!');
+      addProfessional(formData);
     }
     setIsDialogOpen(false);
     setEditingProfessional(null);
-    setFormData({ name: '', email: '', phone: '', specialty: '', color: colorOptions[0] });
+    setFormData({ name: '', email: '', phone: '', specialty: '', color: colorOptions[0], user_id: null });
   };
 
   const handleEdit = (professional: typeof professionals[0]) => {
     setEditingProfessional(professional.id);
     setFormData({
       name: professional.name,
-      email: professional.email,
-      phone: professional.phone,
-      specialty: professional.specialty,
+      email: professional.email || '',
+      phone: professional.phone || '',
+      specialty: professional.specialty || '',
       color: professional.color,
+      user_id: professional.user_id,
     });
     setIsDialogOpen(true);
   };
 
   const handleDelete = (id: string) => {
     deleteProfessional(id);
-    toast.success('Profissional removido com sucesso!');
   };
+
+  if (isLoading) {
+    return (
+      <AppLayout title="Profissionais" subtitle="Gerencie os profissionais da clínica">
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
+      </AppLayout>
+    );
+  }
 
   return (
     <AppLayout title="Profissionais" subtitle="Gerencie os profissionais da clínica">
@@ -94,7 +102,7 @@ export default function Professionals() {
             setIsDialogOpen(open);
             if (!open) {
               setEditingProfessional(null);
-              setFormData({ name: '', email: '', phone: '', specialty: '', color: colorOptions[0] });
+              setFormData({ name: '', email: '', phone: '', specialty: '', color: colorOptions[0], user_id: null });
             }
           }}>
             <DialogTrigger asChild>
