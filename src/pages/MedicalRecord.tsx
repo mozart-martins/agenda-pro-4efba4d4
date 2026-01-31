@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { useClinic } from '@/contexts/ClinicContext';
+import { usePatients, useMedicalRecords } from '@/hooks/useClinicData';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { RichTextEditor } from '@/components/RichTextEditor';
-import { ArrowLeft, Save, User, FileText, ClipboardList, Stethoscope } from 'lucide-react';
+import { ArrowLeft, Save, User, FileText, ClipboardList, Stethoscope, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -14,59 +14,54 @@ import { ptBR } from 'date-fns/locale';
 export default function MedicalRecord() {
   const { patientId } = useParams();
   const navigate = useNavigate();
-  const { 
-    patients, 
-    medicalRecords, 
-    getMedicalRecordByPatient, 
-    addMedicalRecord, 
-    updateMedicalRecord,
-    currentClinic 
-  } = useClinic();
+  const { patients, isLoading: patientsLoading } = usePatients();
+  const { medicalRecords, addMedicalRecord, updateMedicalRecord, getMedicalRecordByPatient, isLoading: recordsLoading } = useMedicalRecords();
 
   const patient = patients.find(p => p.id === patientId);
   const existingRecord = getMedicalRecordByPatient(patientId || '');
 
   const [formData, setFormData] = useState({
-    patientData: '',
-    initialComplaint: '',
-    demandEvaluation: '',
-    sessionNotes: '',
+    patient_data: '',
+    initial_complaint: '',
+    demand_evaluation: '',
+    session_notes: '',
   });
 
   const [activeTab, setActiveTab] = useState('patientData');
+  const isLoading = patientsLoading || recordsLoading;
 
   useEffect(() => {
     if (existingRecord) {
       setFormData({
-        patientData: existingRecord.patientData,
-        initialComplaint: existingRecord.initialComplaint,
-        demandEvaluation: existingRecord.demandEvaluation,
-        sessionNotes: existingRecord.sessionNotes,
+        patient_data: existingRecord.patient_data || '',
+        initial_complaint: existingRecord.initial_complaint || '',
+        demand_evaluation: existingRecord.demand_evaluation || '',
+        session_notes: existingRecord.session_notes || '',
       });
     } else if (patient) {
       // Pré-preencher dados do paciente
-      const birthDate = patient.birthDate 
-        ? format(new Date(patient.birthDate), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })
+      const birthDate = patient.birth_date 
+        ? format(new Date(patient.birth_date), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })
         : 'Não informada';
       
       setFormData({
-        patientData: `
+        patient_data: `
           <h2>Dados do Paciente</h2>
           <p><strong>Nome:</strong> ${patient.name}</p>
-          <p><strong>Email:</strong> ${patient.email}</p>
-          <p><strong>Telefone:</strong> ${patient.phone}</p>
+          <p><strong>Email:</strong> ${patient.email || 'Não informado'}</p>
+          <p><strong>Telefone:</strong> ${patient.phone || 'Não informado'}</p>
           <p><strong>Data de Nascimento:</strong> ${birthDate}</p>
           <p><strong>Observações:</strong> ${patient.notes || 'Nenhuma'}</p>
         `,
-        initialComplaint: `
+        initial_complaint: `
           <h2>Queixa Inicial</h2>
           <p>Descreva aqui a queixa inicial do paciente...</p>
         `,
-        demandEvaluation: `
+        demand_evaluation: `
           <h2>Avaliação da Demanda</h2>
           <p>Descreva aqui a avaliação da demanda do paciente...</p>
         `,
-        sessionNotes: `
+        session_notes: `
           <h2>Registro de Atendimento</h2>
           <p>Registre aqui as anotações de cada sessão...</p>
         `,
@@ -75,19 +70,27 @@ export default function MedicalRecord() {
   }, [existingRecord, patient]);
 
   const handleSave = () => {
-    if (!patientId || !currentClinic) return;
+    if (!patientId) return;
 
     if (existingRecord) {
-      updateMedicalRecord(existingRecord.id, formData);
+      updateMedicalRecord({ id: existingRecord.id, ...formData });
     } else {
       addMedicalRecord({
-        clinicId: currentClinic.id,
-        patientId,
+        patient_id: patientId,
         ...formData,
       });
     }
-    toast.success('Prontuário salvo com sucesso!');
   };
+
+  if (isLoading) {
+    return (
+      <AppLayout title="Prontuário" subtitle="Carregando...">
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
+      </AppLayout>
+    );
+  }
 
   if (!patient) {
     return (
@@ -139,7 +142,7 @@ export default function MedicalRecord() {
               </div>
               <div>
                 <h3 className="font-semibold">{patient.name}</h3>
-                <p className="text-sm text-muted-foreground">{patient.email} • {patient.phone}</p>
+                <p className="text-sm text-muted-foreground">{patient.email || ''} {patient.email && patient.phone ? '•' : ''} {patient.phone || ''}</p>
               </div>
             </div>
           </CardContent>
@@ -171,8 +174,8 @@ export default function MedicalRecord() {
                 </CardHeader>
                 <CardContent>
                   <RichTextEditor
-                    content={formData.patientData}
-                    onChange={(content) => setFormData({ ...formData, patientData: content })}
+                    content={formData.patient_data}
+                    onChange={(content) => setFormData({ ...formData, patient_data: content })}
                   />
                 </CardContent>
               </Card>
@@ -188,8 +191,8 @@ export default function MedicalRecord() {
                 </CardHeader>
                 <CardContent>
                   <RichTextEditor
-                    content={formData.initialComplaint}
-                    onChange={(content) => setFormData({ ...formData, initialComplaint: content })}
+                    content={formData.initial_complaint}
+                    onChange={(content) => setFormData({ ...formData, initial_complaint: content })}
                   />
                 </CardContent>
               </Card>
@@ -205,8 +208,8 @@ export default function MedicalRecord() {
                 </CardHeader>
                 <CardContent>
                   <RichTextEditor
-                    content={formData.demandEvaluation}
-                    onChange={(content) => setFormData({ ...formData, demandEvaluation: content })}
+                    content={formData.demand_evaluation}
+                    onChange={(content) => setFormData({ ...formData, demand_evaluation: content })}
                   />
                 </CardContent>
               </Card>
@@ -222,8 +225,8 @@ export default function MedicalRecord() {
                 </CardHeader>
                 <CardContent>
                   <RichTextEditor
-                    content={formData.sessionNotes}
-                    onChange={(content) => setFormData({ ...formData, sessionNotes: content })}
+                    content={formData.session_notes}
+                    onChange={(content) => setFormData({ ...formData, session_notes: content })}
                   />
                 </CardContent>
               </Card>

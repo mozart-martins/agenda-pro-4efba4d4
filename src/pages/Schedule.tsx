@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { useClinic } from '@/contexts/ClinicContext';
+import { usePatients, useProfessionals, useAppointments } from '@/hooks/useClinicData';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -21,10 +21,9 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Calendar } from '@/components/ui/calendar';
-import { Plus, ChevronLeft, ChevronRight, Clock, User, Trash2, FileText, Pencil } from 'lucide-react';
+import { Plus, ChevronLeft, ChevronRight, Clock, User, Trash2, FileText, Pencil, Loader2 } from 'lucide-react';
 import { format, addDays, startOfWeek, isSameDay } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { CalendarIcon } from 'lucide-react';
@@ -58,21 +57,25 @@ const parseLocalDate = (dateStr: string): Date => {
 
 export default function Schedule() {
   const navigate = useNavigate();
-  const { appointments, patients, professionals, addAppointment, updateAppointment, deleteAppointment, currentClinic } = useClinic();
+  const { appointments, addAppointment, updateAppointment, deleteAppointment, isLoading: appointmentsLoading } = useAppointments();
+  const { patients, isLoading: patientsLoading } = usePatients();
+  const { professionals, isLoading: professionalsLoading } = useProfessionals();
+  
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState(new Date());
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [editingAppointment, setEditingAppointment] = useState<string | null>(null);
   const [formData, setFormData] = useState({
-    patientId: '',
-    professionalId: '',
+    patient_id: '',
+    professional_id: '',
     date: formatLocalDate(new Date()),
-    startTime: '09:00',
-    endTime: '10:00',
+    start_time: '09:00',
+    end_time: '10:00',
     status: 'scheduled' as 'scheduled' | 'confirmed' | 'completed' | 'cancelled',
     notes: '',
   });
+
+  const isLoading = appointmentsLoading || patientsLoading || professionalsLoading;
 
   const weekStart = startOfWeek(currentDate, { weekStartsOn: 1 });
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
@@ -85,20 +88,18 @@ export default function Schedule() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (editingAppointment) {
-      updateAppointment(editingAppointment, { ...formData, clinicId: currentClinic?.id || '' });
-      toast.success('Consulta atualizada com sucesso!');
+      updateAppointment({ id: editingAppointment, ...formData });
     } else {
-      addAppointment({ ...formData, clinicId: currentClinic?.id || '' });
-      toast.success('Consulta agendada com sucesso!');
+      addAppointment(formData);
     }
     setIsDialogOpen(false);
     setEditingAppointment(null);
     setFormData({
-      patientId: '',
-      professionalId: '',
+      patient_id: '',
+      professional_id: '',
       date: formatLocalDate(new Date()),
-      startTime: '09:00',
-      endTime: '10:00',
+      start_time: '09:00',
+      end_time: '10:00',
       status: 'scheduled',
       notes: '',
     });
@@ -107,11 +108,11 @@ export default function Schedule() {
   const handleEditAppointment = (appointment: typeof appointments[0]) => {
     setEditingAppointment(appointment.id);
     setFormData({
-      patientId: appointment.patientId,
-      professionalId: appointment.professionalId,
+      patient_id: appointment.patient_id,
+      professional_id: appointment.professional_id,
       date: appointment.date,
-      startTime: appointment.startTime,
-      endTime: appointment.endTime,
+      start_time: appointment.start_time,
+      end_time: appointment.end_time,
       status: appointment.status,
       notes: appointment.notes || '',
     });
@@ -121,7 +122,6 @@ export default function Schedule() {
   const handleDelete = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     deleteAppointment(id);
-    toast.success('Consulta removida com sucesso!');
   };
 
   const handleOpenMedicalRecord = (patientId: string) => {
@@ -130,6 +130,16 @@ export default function Schedule() {
 
   const prevWeek = () => setCurrentDate(addDays(currentDate, -7));
   const nextWeek = () => setCurrentDate(addDays(currentDate, 7));
+
+  if (isLoading) {
+    return (
+      <AppLayout title="Agenda" subtitle="Gerencie as consultas da clínica">
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
+      </AppLayout>
+    );
+  }
 
   return (
     <AppLayout title="Agenda" subtitle="Gerencie as consultas da clínica">
@@ -153,11 +163,11 @@ export default function Schedule() {
             if (!open) {
               setEditingAppointment(null);
               setFormData({
-                patientId: '',
-                professionalId: '',
+                patient_id: '',
+                professional_id: '',
                 date: formatLocalDate(new Date()),
-                startTime: '09:00',
-                endTime: '10:00',
+                start_time: '09:00',
+                end_time: '10:00',
                 status: 'scheduled',
                 notes: '',
               });
@@ -177,8 +187,8 @@ export default function Schedule() {
                 <div className="space-y-2">
                   <Label>Paciente</Label>
                   <Select
-                    value={formData.patientId}
-                    onValueChange={(value) => setFormData({ ...formData, patientId: value })}
+                    value={formData.patient_id}
+                    onValueChange={(value) => setFormData({ ...formData, patient_id: value })}
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Selecione o paciente" />
@@ -196,8 +206,8 @@ export default function Schedule() {
                 <div className="space-y-2">
                   <Label>Profissional</Label>
                   <Select
-                    value={formData.professionalId}
-                    onValueChange={(value) => setFormData({ ...formData, professionalId: value })}
+                    value={formData.professional_id}
+                    onValueChange={(value) => setFormData({ ...formData, professional_id: value })}
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Selecione o profissional" />
@@ -248,8 +258,8 @@ export default function Schedule() {
                   <div className="space-y-2">
                     <Label>Início</Label>
                     <Select
-                      value={formData.startTime}
-                      onValueChange={(value) => setFormData({ ...formData, startTime: value })}
+                      value={formData.start_time}
+                      onValueChange={(value) => setFormData({ ...formData, start_time: value })}
                     >
                       <SelectTrigger>
                         <SelectValue />
@@ -266,8 +276,8 @@ export default function Schedule() {
                   <div className="space-y-2">
                     <Label>Término</Label>
                     <Select
-                      value={formData.endTime}
-                      onValueChange={(value) => setFormData({ ...formData, endTime: value })}
+                      value={formData.end_time}
+                      onValueChange={(value) => setFormData({ ...formData, end_time: value })}
                     >
                       <SelectTrigger>
                         <SelectValue />
@@ -354,10 +364,10 @@ export default function Schedule() {
                       </div>
                     ) : (
                       dayAppointments
-                        .sort((a, b) => a.startTime.localeCompare(b.startTime))
+                        .sort((a, b) => a.start_time.localeCompare(b.start_time))
                         .map((appointment) => {
-                          const patient = patients.find(p => p.id === appointment.patientId);
-                          const professional = professionals.find(p => p.id === appointment.professionalId);
+                          const patient = patients.find(p => p.id === appointment.patient_id);
+                          const professional = professionals.find(p => p.id === appointment.professional_id);
                           
                           return (
                             <div
@@ -367,7 +377,7 @@ export default function Schedule() {
                                 backgroundColor: `${professional?.color}20` || '#2D959620',
                                 borderLeft: `3px solid ${professional?.color || '#2D9596'}`,
                               }}
-                              onClick={() => handleOpenMedicalRecord(appointment.patientId)}
+                              onClick={() => handleOpenMedicalRecord(appointment.patient_id)}
                             >
                               {/* Action buttons at top */}
                               <div className="flex justify-end gap-1 mb-2 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -376,7 +386,7 @@ export default function Schedule() {
                                     <button
                                       onClick={(e) => {
                                         e.stopPropagation();
-                                        handleOpenMedicalRecord(appointment.patientId);
+                                        handleOpenMedicalRecord(appointment.patient_id);
                                       }}
                                       className="p-1 hover:bg-primary/10 rounded"
                                     >
@@ -417,11 +427,11 @@ export default function Schedule() {
                               </div>
                               <div className="flex items-center gap-1 text-muted-foreground mt-1">
                                 <Clock className="w-3 h-3" />
-                                {appointment.startTime} - {appointment.endTime}
+                                {appointment.start_time}
                               </div>
-                              <div className="flex items-center gap-1 text-muted-foreground">
+                              <div className="flex items-center gap-1 text-muted-foreground mt-0.5">
                                 <User className="w-3 h-3" />
-                                <span className="truncate">{professional?.name || 'Profissional'}</span>
+                                <span className="truncate">{professional?.name?.split(' ')[0] || 'Prof.'}</span>
                               </div>
                             </div>
                           );

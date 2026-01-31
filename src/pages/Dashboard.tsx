@@ -1,11 +1,13 @@
 import { AppLayout } from '@/components/layout/AppLayout';
 import { StatsCard } from '@/components/dashboard/StatsCard';
 import { TodayAppointments } from '@/components/dashboard/TodayAppointments';
-import { useClinic } from '@/contexts/ClinicContext';
+import { usePatients, useProfessionals, useAppointments } from '@/hooks/useClinicData';
 import { Users, UserCog, Calendar, CheckCircle } from 'lucide-react';
 
 export default function Dashboard() {
-  const { patients, professionals, appointments } = useClinic();
+  const { patients } = usePatients();
+  const { professionals } = useProfessionals();
+  const { appointments } = useAppointments();
   
   const today = new Date().toISOString().split('T')[0];
   const todayAppointments = appointments.filter(a => a.date === today);

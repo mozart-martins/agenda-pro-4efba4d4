@@ -1,4 +1,4 @@
-import { Calendar, Users, UserCog, LayoutDashboard, Settings, Building2, ClipboardList } from 'lucide-react';
+import { Calendar, Users, UserCog, LayoutDashboard, Settings, Building2, LogOut } from 'lucide-react';
 import { NavLink } from '@/components/NavLink';
 import {
   Sidebar,
@@ -12,18 +12,30 @@ import {
   SidebarHeader,
   SidebarFooter,
 } from '@/components/ui/sidebar';
-import { useClinic } from '@/contexts/ClinicContext';
+import { useClinic } from '@/hooks/useClinicData';
+import { useAuth } from '@/contexts/AuthContext';
+import { useNavigate } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
 
 const menuItems = [
   { title: 'Dashboard', url: '/', icon: LayoutDashboard },
   { title: 'Agenda', url: '/agenda', icon: Calendar },
   { title: 'Pacientes', url: '/pacientes', icon: Users },
-  { title: 'Profissionais', url: '/profissionais', icon: UserCog },
-  { title: 'Configurações', url: '/configuracoes', icon: Settings },
+  { title: 'Profissionais', url: '/profissionais', icon: UserCog, adminOnly: true },
+  { title: 'Configurações', url: '/configuracoes', icon: Settings, adminOnly: true },
 ];
 
 export function AppSidebar() {
-  const { currentClinic } = useClinic();
+  const { clinic } = useClinic();
+  const { profile, isAdmin, signOut } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await signOut();
+    navigate('/login');
+  };
+
+  const visibleMenuItems = menuItems.filter(item => !item.adminOnly || isAdmin);
 
   return (
     <Sidebar className="border-r-0 gradient-sidebar">
@@ -34,7 +46,7 @@ export function AppSidebar() {
           </div>
           <div className="flex flex-col">
             <span className="font-semibold text-sidebar-foreground text-sm">
-              {currentClinic?.name || 'PsiAgenda'}
+              {clinic?.name || 'PsiAgenda'}
             </span>
             <span className="text-xs text-sidebar-foreground/60">Sistema de Agendamento</span>
           </div>
@@ -48,7 +60,7 @@ export function AppSidebar() {
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {menuItems.map((item) => (
+              {visibleMenuItems.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton asChild className="h-11">
                     <NavLink
@@ -69,15 +81,30 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="p-4 border-t border-sidebar-border">
-        <div className="flex items-center gap-3 px-2">
+        <div className="flex items-center gap-3 px-2 mb-3">
           <div className="w-8 h-8 rounded-full bg-sidebar-accent flex items-center justify-center">
-            <span className="text-sm font-medium text-sidebar-foreground">A</span>
+            <span className="text-sm font-medium text-sidebar-foreground">
+              {profile?.full_name?.charAt(0) || 'U'}
+            </span>
           </div>
-          <div className="flex flex-col">
-            <span className="text-sm font-medium text-sidebar-foreground">Admin</span>
-            <span className="text-xs text-sidebar-foreground/60">admin@clinica.com</span>
+          <div className="flex flex-col flex-1 min-w-0">
+            <span className="text-sm font-medium text-sidebar-foreground truncate">
+              {profile?.full_name || 'Usuário'}
+            </span>
+            <span className="text-xs text-sidebar-foreground/60 truncate">
+              {profile?.email || ''}
+            </span>
           </div>
         </div>
+        <Button 
+          variant="ghost" 
+          size="sm" 
+          onClick={handleLogout}
+          className="w-full justify-start text-sidebar-foreground/70 hover:text-sidebar-foreground"
+        >
+          <LogOut className="w-4 h-4 mr-2" />
+          Sair
+        </Button>
       </SidebarFooter>
     </Sidebar>
   );

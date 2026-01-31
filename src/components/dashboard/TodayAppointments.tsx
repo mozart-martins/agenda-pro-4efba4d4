@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Clock, User } from 'lucide-react';
-import { useClinic } from '@/contexts/ClinicContext';
+import { usePatients, useProfessionals, useAppointments } from '@/hooks/useClinicData';
 
 const statusColors = {
   scheduled: 'bg-warning/10 text-warning border-warning/20',
@@ -18,12 +18,14 @@ const statusLabels = {
 };
 
 export function TodayAppointments() {
-  const { appointments, patients, professionals } = useClinic();
+  const { appointments } = useAppointments();
+  const { patients } = usePatients();
+  const { professionals } = useProfessionals();
   
   const today = new Date().toISOString().split('T')[0];
   const todayAppointments = appointments
     .filter(a => a.date === today)
-    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+    .sort((a, b) => a.start_time.localeCompare(b.start_time));
 
   return (
     <Card className="glass-card">
@@ -40,8 +42,8 @@ export function TodayAppointments() {
           </div>
         ) : (
           todayAppointments.map((appointment) => {
-            const patient = patients.find(p => p.id === appointment.patientId);
-            const professional = professionals.find(p => p.id === appointment.professionalId);
+            const patient = patients.find(p => p.id === appointment.patient_id);
+            const professional = professionals.find(p => p.id === appointment.professional_id);
             
             return (
               <div
@@ -64,7 +66,7 @@ export function TodayAppointments() {
                   <div className="flex items-center gap-4 mt-1 text-sm text-muted-foreground">
                     <span className="flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5" />
-                      {appointment.startTime} - {appointment.endTime}
+                      {appointment.start_time} - {appointment.end_time}
                     </span>
                     <span className="flex items-center gap-1">
                       <User className="w-3.5 h-3.5" />
