@@ -16,7 +16,7 @@ interface UserRole {
   id: string;
   user_id: string;
   clinic_id: string;
-  role: 'admin' | 'professional' | 'receptionist';
+  role: 'system_admin' | 'clinic_admin' | 'professional' | 'receptionist';
 }
 
 interface AuthContextType {
@@ -25,12 +25,15 @@ interface AuthContextType {
   profile: Profile | null;
   roles: UserRole[];
   isLoading: boolean;
-  isAdmin: boolean;
+  isSystemAdmin: boolean;
+  isClinicAdmin: boolean;
   isProfessional: boolean;
+  isPending: boolean;
   clinicId: string | null;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
-  signUp: (email: string, password: string, fullName: string, clinicName: string) => Promise<{ error: Error | null }>;
+  signUp: (email: string, password: string, fullName: string, clinicName: string, cnpj: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
+  refreshUserData: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -42,9 +45,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [roles, setRoles] = useState<UserRole[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const isAdmin = roles.some(r => r.role === 'admin');
-  const isProfessional = roles.some(r => r.role === 'professional' || r.role === 'admin');
+  const isSystemAdmin = roles.some(r => r.role === 'system_admin');
+  const isClinicAdmin = roles.some(r => r.role === 'clinic_admin');
+  const isProfessional = roles.some(r => r.role === 'professional' || r.role === 'clinic_admin');
+  const isPending = roles.length === 0 && !!profile;
   const clinicId = profile?.clinic_id || null;
+
+  const fetchUserData = async (userId: string) => {
+    try {
+      // Fetch profile
+      const { data: profileData } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('user_id', userId)
+        .single();
+      
+      if (profileData) {
+        setProfile(profileData as Profile);
+      }
+
+      // Fetch roles
+      const { data: rolesData } = await supabase
+        .from('user_roles')
+        .select('*')
+        .eq('user_id', userId);
+      
+      if (rolesData) {
+        setRoles(rolesData as UserRole[]);
+      }
+    } catch (error) {
+      console.error('Error fetching user data:', error);
+    }
+  };
+
+  const refreshUserData = async () => {
+    if (user) {
+      await fetchUserData(user.id);
+    }
+  };
 
   useEffect(() => {
     // Set up auth state listener FIRST
@@ -80,33 +118,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
-  const fetchUserData = async (userId: string) => {
-    try {
-      // Fetch profile
-      const { data: profileData } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('user_id', userId)
-        .single();
-      
-      if (profileData) {
-        setProfile(profileData as Profile);
-      }
-
-      // Fetch roles
-      const { data: rolesData } = await supabase
-        .from('user_roles')
-        .select('*')
-        .eq('user_id', userId);
-      
-      if (rolesData) {
-        setRoles(rolesData as UserRole[]);
-      }
-    } catch (error) {
-      console.error('Error fetching user data:', error);
-    }
-  };
-
   const signIn = async (email: string, password: string) => {
     try {
       const { error } = await supabase.auth.signInWithPassword({
@@ -119,7 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const signUp = async (email: string, password: string, fullName: string, clinicName: string) => {
+  const signUp = async (email: string, password: string, fullName: string, clinicName: string, cnpj: string) => {
     try {
       // 1. Sign up the user
       const { data: authData, error: authError } = await supabase.auth.signUp({
@@ -138,10 +149,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: new Error('Erro ao criar usuário') };
       }
 
-      // 2. Create the clinic
+      // 2. Create the clinic with CNPJ
       const { data: clinicData, error: clinicError } = await supabase
         .from('clinics')
-        .insert({ name: clinicName })
+        .insert({ name: clinicName, cnpj })
         .select()
         .single();
 
@@ -163,13 +174,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: profileError };
       }
 
-      // 4. Assign admin role
+      // 4. Create professional record (every user who registers becomes a professional)
+      const { error: professionalError } = await supabase
+        .from('professionals')
+        .insert({
+          user_id: authData.user.id,
+          clinic_id: clinicData.id,
+          name: fullName,
+          email,
+          status: 'active', // The first user is active
+        });
+
+      if (professionalError) {
+        return { error: professionalError };
+      }
+
+      // 5. Assign clinic_admin role (person who creates the clinic is the admin)
       const { error: roleError } = await supabase
         .from('user_roles')
         .insert({
           user_id: authData.user.id,
           clinic_id: clinicData.id,
-          role: 'admin',
+          role: 'clinic_admin',
         });
 
       if (roleError) {
@@ -196,12 +222,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profile,
         roles,
         isLoading,
-        isAdmin,
+        isSystemAdmin,
+        isClinicAdmin,
         isProfessional,
+        isPending,
         clinicId,
         signIn,
         signUp,
         signOut,
+        refreshUserData,
       }}
     >
       {children}

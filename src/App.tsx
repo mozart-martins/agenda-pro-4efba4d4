@@ -13,6 +13,7 @@ import Settings from "./pages/Settings";
 import MedicalRecord from "./pages/MedicalRecord";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import SystemAdmin from "./pages/SystemAdmin";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -33,6 +34,7 @@ const App = () => (
             <Route path="/profissionais" element={<ProtectedRoute requireAdmin><Professionals /></ProtectedRoute>} />
             <Route path="/configuracoes" element={<ProtectedRoute requireAdmin><Settings /></ProtectedRoute>} />
             <Route path="/prontuario/:patientId" element={<ProtectedRoute requireProfessional><MedicalRecord /></ProtectedRoute>} />
+            <Route path="/admin" element={<ProtectedRoute requireSystemAdmin><SystemAdmin /></ProtectedRoute>} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

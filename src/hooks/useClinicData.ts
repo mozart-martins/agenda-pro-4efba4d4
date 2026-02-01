@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 export interface Clinic {
   id: string;
   name: string;
+  cnpj: string | null;
   email: string | null;
   phone: string | null;
   address: string | null;
@@ -24,8 +25,17 @@ export interface Professional {
   specialty: string | null;
   color: string;
   active: boolean;
+  status: string;
   created_at: string;
   updated_at: string;
+}
+
+export interface UserRole {
+  id: string;
+  user_id: string;
+  clinic_id: string;
+  role: 'system_admin' | 'clinic_admin' | 'professional' | 'receptionist';
+  created_at: string;
 }
 
 export interface Patient {
@@ -113,6 +123,50 @@ export function useClinic() {
   };
 }
 
+// Hook for All Clinics (system admin only)
+export function useAllClinics() {
+  const { isSystemAdmin } = useAuth();
+  const queryClient = useQueryClient();
+
+  const query = useQuery({
+    queryKey: ['allClinics'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('clinics')
+        .select('*')
+        .order('name');
+      if (error) throw error;
+      return data as Clinic[];
+    },
+    enabled: isSystemAdmin,
+  });
+
+  const addMutation = useMutation({
+    mutationFn: async (clinic: { name: string; cnpj: string }) => {
+      const { data, error } = await supabase
+        .from('clinics')
+        .insert(clinic)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['allClinics'] });
+      toast.success('Clínica criada com sucesso!');
+    },
+    onError: () => {
+      toast.error('Erro ao criar clínica');
+    },
+  });
+
+  return {
+    clinics: query.data || [],
+    isLoading: query.isLoading,
+    addClinic: addMutation.mutate,
+  };
+}
+
 // Hook for Professionals
 export function useProfessionals() {
   const { clinicId } = useAuth();
@@ -191,6 +245,86 @@ export function useProfessionals() {
     addProfessional: addMutation.mutate,
     updateProfessional: updateMutation.mutate,
     deleteProfessional: deleteMutation.mutate,
+  };
+}
+
+// Hook for User Roles
+export function useUserRoles() {
+  const { clinicId } = useAuth();
+  const queryClient = useQueryClient();
+
+  const query = useQuery({
+    queryKey: ['userRoles', clinicId],
+    queryFn: async () => {
+      if (!clinicId) return [];
+      const { data, error } = await supabase
+        .from('user_roles')
+        .select('*')
+        .eq('clinic_id', clinicId);
+      if (error) throw error;
+      return data as UserRole[];
+    },
+    enabled: !!clinicId,
+  });
+
+  const updateRoleMutation = useMutation({
+    mutationFn: async ({ userId, role }: { userId: string; role: UserRole['role'] }) => {
+      if (!clinicId) throw new Error('No clinic');
+      
+      // Check if user already has a role
+      const { data: existingRole } = await supabase
+        .from('user_roles')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('clinic_id', clinicId)
+        .single();
+
+      if (existingRole) {
+        // Update existing role
+        const { error } = await supabase
+          .from('user_roles')
+          .update({ role })
+          .eq('id', existingRole.id);
+        if (error) throw error;
+      } else {
+        // Insert new role
+        const { error } = await supabase
+          .from('user_roles')
+          .insert({ user_id: userId, clinic_id: clinicId, role });
+        if (error) throw error;
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['userRoles', clinicId] });
+      toast.success('Permissão atualizada com sucesso!');
+    },
+    onError: () => {
+      toast.error('Erro ao atualizar permissão');
+    },
+  });
+
+  const deleteRoleMutation = useMutation({
+    mutationFn: async (roleId: string) => {
+      const { error } = await supabase
+        .from('user_roles')
+        .delete()
+        .eq('id', roleId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['userRoles', clinicId] });
+      toast.success('Permissão removida!');
+    },
+    onError: () => {
+      toast.error('Erro ao remover permissão');
+    },
+  });
+
+  return {
+    userRoles: query.data || [],
+    isLoading: query.isLoading,
+    updateRole: updateRoleMutation.mutate,
+    deleteRole: deleteRoleMutation.mutate,
   };
 }
 
