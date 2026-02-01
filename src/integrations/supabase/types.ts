@@ -81,6 +81,7 @@ export type Database = {
       clinics: {
         Row: {
           address: string | null
+          cnpj: string | null
           created_at: string
           email: string | null
           id: string
@@ -90,6 +91,7 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          cnpj?: string | null
           created_at?: string
           email?: string | null
           id?: string
@@ -99,6 +101,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          cnpj?: string | null
           created_at?: string
           email?: string | null
           id?: string
@@ -220,6 +223,7 @@ export type Database = {
           name: string
           phone: string | null
           specialty: string | null
+          status: string
           updated_at: string
           user_id: string | null
         }
@@ -233,6 +237,7 @@ export type Database = {
           name: string
           phone?: string | null
           specialty?: string | null
+          status?: string
           updated_at?: string
           user_id?: string | null
         }
@@ -246,6 +251,7 @@ export type Database = {
           name?: string
           phone?: string | null
           specialty?: string | null
+          status?: string
           updated_at?: string
           user_id?: string | null
         }
@@ -315,7 +321,7 @@ export type Database = {
           clinic_id: string
           created_at?: string
           id?: string
-          role?: Database["public"]["Enums"]["app_role"]
+          role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
         Update: {
@@ -348,13 +354,19 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_clinic_admin: { Args: { _user_id: string }; Returns: boolean }
+      is_system_admin: { Args: { _user_id: string }; Returns: boolean }
       user_belongs_to_clinic: {
         Args: { _clinic_id: string; _user_id: string }
         Returns: boolean
       }
     }
     Enums: {
-      app_role: "admin" | "professional" | "receptionist"
+      app_role:
+        | "system_admin"
+        | "clinic_admin"
+        | "professional"
+        | "receptionist"
       appointment_status: "scheduled" | "confirmed" | "completed" | "cancelled"
     }
     CompositeTypes: {
@@ -483,7 +495,12 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "professional", "receptionist"],
+      app_role: [
+        "system_admin",
+        "clinic_admin",
+        "professional",
+        "receptionist",
+      ],
       appointment_status: ["scheduled", "confirmed", "completed", "cancelled"],
     },
   },
