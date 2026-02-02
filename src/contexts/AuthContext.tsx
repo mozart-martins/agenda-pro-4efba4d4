@@ -31,7 +31,7 @@ interface AuthContextType {
   isPending: boolean;
   clinicId: string | null;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
-  signUp: (email: string, password: string, fullName: string) => Promise<{ error: Error | null }>;
+  signUp: (email: string, password: string, fullName: string, cnpj: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
   refreshUserData: () => Promise<void>;
 }
@@ -130,7 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const signUp = async (email: string, password: string, fullName: string) => {
+  const signUp = async (email: string, password: string, fullName: string, cnpj: string) => {
     try {
       // 1. Sign up the user
       const { data: authData, error: authError } = await supabase.auth.signUp({
@@ -162,7 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: profileError };
       }
 
-      // 3. Create professional record with pending status (no clinic)
+      // 3. Create professional record with pending status and requested CNPJ
       const { error: professionalError } = await supabase
         .from('professionals')
         .insert({
@@ -170,6 +170,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           name: fullName,
           email,
           status: 'pending',
+          requested_clinic_cnpj: cnpj,
         });
 
       if (professionalError) {
