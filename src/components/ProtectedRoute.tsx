@@ -1,7 +1,9 @@
 import { ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Clock, Building2 } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 
 interface ProtectedRouteProps {
   children: ReactNode;
@@ -13,14 +15,13 @@ interface ProtectedRouteProps {
 
 export function ProtectedRoute({ 
   children, 
-  requireAdmin = false, // Legacy prop - maps to clinic_admin
+  requireAdmin = false,
   requireClinicAdmin = false, 
   requireProfessional = false,
   requireSystemAdmin = false,
 }: ProtectedRouteProps) {
-  const { user, isLoading, isClinicAdmin, isProfessional, isSystemAdmin, isPending } = useAuth();
+  const { user, isLoading, isClinicAdmin, isProfessional, isSystemAdmin, clinicId, signOut } = useAuth();
 
-  // Legacy support: requireAdmin maps to requireClinicAdmin
   const needsClinicAdmin = requireAdmin || requireClinicAdmin;
 
   if (isLoading) {
@@ -35,20 +36,42 @@ export function ProtectedRoute({
     return <Navigate to="/login" replace />;
   }
 
-  // If user is pending (no role assigned), show pending message
-  if (isPending) {
+  // User has no clinic association - show activation pending screen
+  if (!clinicId) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-secondary p-4">
-        <div className="text-center space-y-4 max-w-md">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-muted flex items-center justify-center">
-            <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
-          </div>
-          <h2 className="text-xl font-semibold">Aguardando Vinculação</h2>
-          <p className="text-muted-foreground">
-            Sua conta foi criada, mas você ainda não foi vinculado a uma clínica ou não possui um nível de acesso definido. 
-            Entre em contato com o administrador da sua clínica.
-          </p>
-        </div>
+        <Card className="w-full max-w-md">
+          <CardHeader className="text-center">
+            <div className="flex justify-center mb-4">
+              <div className="w-16 h-16 rounded-2xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center">
+                <Clock className="w-8 h-8 text-amber-600 dark:text-amber-400" />
+              </div>
+            </div>
+            <CardTitle className="text-2xl">Aguardando Ativação</CardTitle>
+            <CardDescription>
+              Sua conta foi criada com sucesso
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="p-4 bg-muted/50 rounded-lg space-y-2">
+              <div className="flex items-center gap-2 text-sm">
+                <Building2 className="w-4 h-4 text-muted-foreground" />
+                <span className="text-muted-foreground">Status:</span>
+                <span className="font-medium text-amber-600 dark:text-amber-400">Pendente</span>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Você ainda não foi vinculado a uma clínica. Entre em contato com o administrador 
+                da sua clínica para que ele realize a ativação da sua conta.
+              </p>
+            </div>
+            
+            <div className="text-center">
+              <Button variant="outline" onClick={signOut} className="w-full">
+                Sair
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     );
   }

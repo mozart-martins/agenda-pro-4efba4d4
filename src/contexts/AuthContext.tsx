@@ -31,7 +31,7 @@ interface AuthContextType {
   isPending: boolean;
   clinicId: string | null;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
-  signUp: (email: string, password: string, fullName: string, clinicName: string, cnpj: string) => Promise<{ error: Error | null }>;
+  signUp: (email: string, password: string, fullName: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
   refreshUserData: () => Promise<void>;
 }
@@ -130,7 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const signUp = async (email: string, password: string, fullName: string, clinicName: string, cnpj: string) => {
+  const signUp = async (email: string, password: string, fullName: string) => {
     try {
       // 1. Sign up the user
       const { data: authData, error: authError } = await supabase.auth.signUp({
@@ -149,23 +149,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: new Error('Erro ao criar usuário') };
       }
 
-      // 2. Create the clinic with CNPJ
-      const { data: clinicData, error: clinicError } = await supabase
-        .from('clinics')
-        .insert({ name: clinicName, cnpj })
-        .select()
-        .single();
-
-      if (clinicError) {
-        return { error: clinicError };
-      }
-
-      // 3. Create profile
+      // 2. Create basic profile (no clinic association)
       const { error: profileError } = await supabase
         .from('profiles')
         .insert({
           user_id: authData.user.id,
-          clinic_id: clinicData.id,
           full_name: fullName,
           email,
         });
@@ -174,33 +162,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: profileError };
       }
 
-      // 4. Create professional record (every user who registers becomes a professional)
+      // 3. Create professional record with pending status (no clinic)
       const { error: professionalError } = await supabase
         .from('professionals')
         .insert({
           user_id: authData.user.id,
-          clinic_id: clinicData.id,
           name: fullName,
           email,
-          status: 'active', // The first user is active
+          status: 'pending',
         });
 
       if (professionalError) {
         return { error: professionalError };
       }
 
-      // 5. Assign clinic_admin role (person who creates the clinic is the admin)
-      const { error: roleError } = await supabase
-        .from('user_roles')
-        .insert({
-          user_id: authData.user.id,
-          clinic_id: clinicData.id,
-          role: 'clinic_admin',
-        });
-
-      if (roleError) {
-        return { error: roleError };
-      }
+      // No role assignment - user needs to be activated by admin
 
       return { error: null };
     } catch (error) {
