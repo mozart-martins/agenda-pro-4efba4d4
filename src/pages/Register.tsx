@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { UserPlus, Mail, Lock, User, Loader2 } from 'lucide-react';
+import { UserPlus, Mail, Lock, User, Loader2, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function Register() {
@@ -14,10 +14,28 @@ export default function Register() {
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
     fullName: '',
+    cnpj: '',
     email: '',
     password: '',
     confirmPassword: '',
   });
+
+  const formatCnpj = (value: string) => {
+    const numbers = value.replace(/\D/g, '');
+    if (numbers.length <= 14) {
+      return numbers
+        .replace(/^(\d{2})(\d)/, '$1.$2')
+        .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
+        .replace(/\.(\d{3})(\d)/, '.$1/$2')
+        .replace(/(\d{4})(\d)/, '$1-$2');
+    }
+    return value;
+  };
+
+  const handleCnpjChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const formatted = formatCnpj(e.target.value);
+    setFormData({ ...formData, cnpj: formatted });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,12 +50,19 @@ export default function Register() {
       return;
     }
 
+    const cnpjNumbers = formData.cnpj.replace(/\D/g, '');
+    if (cnpjNumbers.length !== 14) {
+      toast.error('CNPJ deve ter 14 dígitos');
+      return;
+    }
+
     setIsLoading(true);
 
     const { error } = await signUp(
       formData.email,
       formData.password,
-      formData.fullName
+      formData.fullName,
+      formData.cnpj
     );
 
     if (error) {
@@ -46,7 +71,7 @@ export default function Register() {
       return;
     }
 
-    toast.success('Conta criada com sucesso! Aguarde ativação pelo administrador.');
+    toast.success('Conta criada com sucesso! Aguarde ativação pelo administrador da clínica.');
     navigate('/login');
   };
 
@@ -77,6 +102,25 @@ export default function Register() {
                   required
                 />
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="cnpj">CNPJ da Clínica</Label>
+              <div className="relative">
+                <FileText className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input
+                  id="cnpj"
+                  placeholder="00.000.000/0000-00"
+                  value={formData.cnpj}
+                  onChange={handleCnpjChange}
+                  className="pl-10"
+                  maxLength={18}
+                  required
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Informe o CNPJ da clínica onde você trabalha
+              </p>
             </div>
 
             <div className="space-y-2">
@@ -153,7 +197,7 @@ export default function Register() {
 
           <div className="mt-4 p-3 bg-muted/50 rounded-lg text-center">
             <p className="text-xs text-muted-foreground">
-              Após o cadastro, aguarde a ativação pelo administrador da sua clínica.
+              Após o cadastro, o administrador da clínica irá ativar sua conta e definir seu nível de acesso.
             </p>
           </div>
         </CardContent>

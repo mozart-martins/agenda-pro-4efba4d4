@@ -222,6 +222,7 @@ export type Database = {
           id: string
           name: string
           phone: string | null
+          requested_clinic_cnpj: string | null
           specialty: string | null
           status: string
           updated_at: string
@@ -236,6 +237,7 @@ export type Database = {
           id?: string
           name: string
           phone?: string | null
+          requested_clinic_cnpj?: string | null
           specialty?: string | null
           status?: string
           updated_at?: string
@@ -250,6 +252,7 @@ export type Database = {
           id?: string
           name?: string
           phone?: string | null
+          requested_clinic_cnpj?: string | null
           specialty?: string | null
           status?: string
           updated_at?: string
