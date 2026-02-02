@@ -215,7 +215,7 @@ export type Database = {
       professionals: {
         Row: {
           active: boolean
-          clinic_id: string
+          clinic_id: string | null
           color: string | null
           created_at: string
           email: string | null
@@ -229,7 +229,7 @@ export type Database = {
         }
         Insert: {
           active?: boolean
-          clinic_id: string
+          clinic_id?: string | null
           color?: string | null
           created_at?: string
           email?: string | null
@@ -243,7 +243,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
-          clinic_id?: string
+          clinic_id?: string | null
           color?: string | null
           created_at?: string
           email?: string | null
@@ -268,7 +268,7 @@ export type Database = {
       profiles: {
         Row: {
           avatar_url: string | null
-          clinic_id: string
+          clinic_id: string | null
           created_at: string
           email: string | null
           full_name: string
@@ -279,7 +279,7 @@ export type Database = {
         }
         Insert: {
           avatar_url?: string | null
-          clinic_id: string
+          clinic_id?: string | null
           created_at?: string
           email?: string | null
           full_name: string
@@ -290,7 +290,7 @@ export type Database = {
         }
         Update: {
           avatar_url?: string | null
-          clinic_id?: string
+          clinic_id?: string | null
           created_at?: string
           email?: string | null
           full_name?: string
