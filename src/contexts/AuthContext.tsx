@@ -132,26 +132,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUp = async (email: string, password: string, fullName: string, cnpj: string) => {
     try {
-      // 1. First, validate if the clinic exists by CNPJ
-      const cleanCnpj = cnpj.replace(/\D/g, '');
-      const formattedCnpj = cnpj; // Keep formatted version for search
+      // 1. Normalize CNPJ - remove all non-numeric characters
+      const normalizedCnpj = cnpj.replace(/\D/g, '');
       
-      // Search for clinic by CNPJ (try both formatted and unformatted)
-      const { data: clinicData, error: clinicError } = await supabase
+      if (normalizedCnpj.length !== 14) {
+        return { error: new Error('CNPJ inválido. Deve conter 14 dígitos.') };
+      }
+
+      // 2. Fetch all clinics and compare normalized CNPJs
+      const { data: clinicsData, error: clinicError } = await supabase
         .from('clinics')
-        .select('id')
-        .or(`cnpj.eq.${cleanCnpj},cnpj.eq.${formattedCnpj}`)
-        .maybeSingle();
+        .select('id, cnpj');
 
       if (clinicError) {
         return { error: new Error('Erro ao buscar clínica. Tente novamente.') };
       }
 
-      if (!clinicData) {
+      // Find clinic by comparing normalized CNPJs
+      const matchingClinic = clinicsData?.find(clinic => {
+        if (!clinic.cnpj) return false;
+        const clinicCnpjNormalized = clinic.cnpj.replace(/\D/g, '');
+        return clinicCnpjNormalized === normalizedCnpj;
+      });
+
+      if (!matchingClinic) {
         return { error: new Error('Clínica não encontrada. Verifique o CNPJ informado.') };
       }
 
-      const clinicId = clinicData.id;
+      const clinicId = matchingClinic.id;
 
       // 2. Sign up the user
       const { data: authData, error: authError } = await supabase.auth.signUp({
