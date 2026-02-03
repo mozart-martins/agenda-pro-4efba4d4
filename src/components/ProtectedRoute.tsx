@@ -20,9 +20,10 @@ export function ProtectedRoute({
   requireProfessional = false,
   requireSystemAdmin = false,
 }: ProtectedRouteProps) {
-  const { user, isLoading, isClinicAdmin, isProfessional, isSystemAdmin, clinicId, signOut } = useAuth();
+  const { user, isLoading, isClinicAdmin, isProfessional, isSystemAdmin, roles, signOut } = useAuth();
 
   const needsClinicAdmin = requireAdmin || requireClinicAdmin;
+  const hasNoRoles = roles.length === 0;
 
   if (isLoading) {
     return (
@@ -36,8 +37,9 @@ export function ProtectedRoute({
     return <Navigate to="/login" replace />;
   }
 
-  // User has no clinic association - show activation pending screen
-  if (!clinicId) {
+  // User has no role assigned - show activation pending screen
+  // Having clinic_id alone does NOT grant access - roles must be defined
+  if (hasNoRoles) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-secondary p-4">
         <Card className="w-full max-w-md">
