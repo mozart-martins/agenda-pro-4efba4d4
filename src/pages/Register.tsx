@@ -119,7 +119,7 @@ export default function Register() {
                 />
               </div>
               <p className="text-xs text-muted-foreground">
-                Informe o CNPJ da clínica onde você trabalha
+                A clínica deve estar previamente cadastrada no sistema
               </p>
             </div>
 

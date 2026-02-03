@@ -132,7 +132,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUp = async (email: string, password: string, fullName: string, cnpj: string) => {
     try {
-      // 1. Sign up the user
+      // 1. First, validate if the clinic exists by CNPJ
+      const cleanCnpj = cnpj.replace(/\D/g, '');
+      const formattedCnpj = cnpj; // Keep formatted version for search
+      
+      // Search for clinic by CNPJ (try both formatted and unformatted)
+      const { data: clinicData, error: clinicError } = await supabase
+        .from('clinics')
+        .select('id')
+        .or(`cnpj.eq.${cleanCnpj},cnpj.eq.${formattedCnpj}`)
+        .maybeSingle();
+
+      if (clinicError) {
+        return { error: new Error('Erro ao buscar clínica. Tente novamente.') };
+      }
+
+      if (!clinicData) {
+        return { error: new Error('Clínica não encontrada. Verifique o CNPJ informado.') };
+      }
+
+      const clinicId = clinicData.id;
+
+      // 2. Sign up the user
       const { data: authData, error: authError } = await supabase.auth.signUp({
         email,
         password,
@@ -149,35 +170,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: new Error('Erro ao criar usuário') };
       }
 
-      // 2. Create basic profile (no clinic association)
+      // 3. Create profile with clinic_id
       const { error: profileError } = await supabase
         .from('profiles')
         .insert({
           user_id: authData.user.id,
           full_name: fullName,
           email,
+          clinic_id: clinicId,
         });
 
       if (profileError) {
         return { error: profileError };
       }
 
-      // 3. Create professional record with pending status and requested CNPJ
+      // 4. Create professional record with clinic_id and pending_role status
       const { error: professionalError } = await supabase
         .from('professionals')
         .insert({
           user_id: authData.user.id,
           name: fullName,
           email,
-          status: 'pending',
-          requested_clinic_cnpj: cnpj,
+          status: 'pending_role',
+          clinic_id: clinicId,
         });
 
       if (professionalError) {
         return { error: professionalError };
       }
 
-      // No role assignment - user needs to be activated by admin
+      // No role assignment - clinic_admin will assign the role
 
       return { error: null };
     } catch (error) {
