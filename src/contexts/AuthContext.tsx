@@ -139,27 +139,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: new Error('CNPJ inválido. Deve conter 14 dígitos.') };
       }
 
-      // 2. Fetch all clinics and compare normalized CNPJs
-      const { data: clinicsData, error: clinicError } = await supabase
-        .from('clinics')
-        .select('id, cnpj');
+      // 2. Use RPC function to lookup clinic by normalized CNPJ (bypasses RLS)
+      const { data: clinicId, error: clinicError } = await supabase
+        .rpc('get_clinic_id_by_cnpj', { _cnpj: normalizedCnpj });
 
       if (clinicError) {
+        console.error('Erro ao buscar clínica:', clinicError);
         return { error: new Error('Erro ao buscar clínica. Tente novamente.') };
       }
 
-      // Find clinic by comparing normalized CNPJs
-      const matchingClinic = clinicsData?.find(clinic => {
-        if (!clinic.cnpj) return false;
-        const clinicCnpjNormalized = clinic.cnpj.replace(/\D/g, '');
-        return clinicCnpjNormalized === normalizedCnpj;
-      });
-
-      if (!matchingClinic) {
+      if (!clinicId) {
         return { error: new Error('Clínica não encontrada. Verifique o CNPJ informado.') };
       }
-
-      const clinicId = matchingClinic.id;
 
       // 2. Sign up the user
       const { data: authData, error: authError } = await supabase.auth.signUp({
