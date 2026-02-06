@@ -425,10 +425,10 @@ export default function Schedule() {
                               <div className="font-medium truncate">
                                 {patient?.name || 'Paciente'}
                               </div>
-                              <div className="flex items-center gap-1 text-muted-foreground mt-1">
-                                <Clock className="w-3 h-3" />
-                                {appointment.start_time}
-                              </div>
+                               <div className="flex items-center gap-1 text-muted-foreground mt-1">
+                                 <Clock className="w-3 h-3" />
+                                 {appointment.start_time.slice(0, 5)} - {appointment.end_time.slice(0, 5)}
+                               </div>
                               <div className="flex items-center gap-1 text-muted-foreground mt-0.5">
                                 <User className="w-3 h-3" />
                                 <span className="truncate">{professional?.name?.split(' ')[0] || 'Prof.'}</span>
