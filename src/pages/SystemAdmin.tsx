@@ -45,9 +45,13 @@ export default function SystemAdmin() {
   const [isClinicDialogOpen, setIsClinicDialogOpen] = useState(false);
   const [isUserDialogOpen, setIsUserDialogOpen] = useState(false);
   const [selectedClinicId, setSelectedClinicId] = useState<string | null>(null);
+  const [selectedAdminId, setSelectedAdminId] = useState<string | null>(null);
   const [clinicFormData, setClinicFormData] = useState({
     name: '',
     cnpj: '',
+    email: '',
+    phone: '',
+    address: '',
   });
 
   // Fetch all profiles with their roles
@@ -134,6 +138,106 @@ export default function SystemAdmin() {
     setClinicFormData({ ...clinicFormData, cnpj: formatted });
   };
 
+  const createClinicWithAdminMutation = useMutation({
+    mutationFn: async () => {
+      // 1. Create the clinic
+      const { data: newClinic, error: clinicError } = await supabase
+        .from('clinics')
+        .insert({
+          name: clinicFormData.name,
+          cnpj: clinicFormData.cnpj.replace(/\D/g, ''), // Store normalized CNPJ
+          email: clinicFormData.email || null,
+          phone: clinicFormData.phone || null,
+          address: clinicFormData.address || null,
+        })
+        .select()
+        .single();
+
+      if (clinicError) throw clinicError;
+
+      // 2. If an admin was selected, associate them to the clinic
+      if (selectedAdminId && newClinic) {
+        // Update the user's profile to point to this clinic
+        const { error: profileError } = await supabase
+          .from('profiles')
+          .update({ clinic_id: newClinic.id })
+          .eq('user_id', selectedAdminId);
+        
+        if (profileError) throw profileError;
+
+        // Check if user already has a role for any clinic
+        const { data: existingRole } = await supabase
+          .from('user_roles')
+          .select('id')
+          .eq('user_id', selectedAdminId)
+          .single();
+
+        if (existingRole) {
+          // Update existing role
+          const { error: roleError } = await supabase
+            .from('user_roles')
+            .update({ role: 'clinic_admin', clinic_id: newClinic.id })
+            .eq('id', existingRole.id);
+          if (roleError) throw roleError;
+        } else {
+          // Insert new role
+          const { error: roleError } = await supabase
+            .from('user_roles')
+            .insert({ 
+              user_id: selectedAdminId, 
+              clinic_id: newClinic.id, 
+              role: 'clinic_admin' 
+            });
+          if (roleError) throw roleError;
+        }
+
+        // Also create/update professional record for the admin
+        const adminProfile = usersData?.find(u => u.profile.user_id === selectedAdminId)?.profile;
+        if (adminProfile) {
+          const { data: existingProfessional } = await supabase
+            .from('professionals')
+            .select('id')
+            .eq('user_id', selectedAdminId)
+            .single();
+
+          if (existingProfessional) {
+            await supabase
+              .from('professionals')
+              .update({ 
+                clinic_id: newClinic.id, 
+                status: 'active' 
+              })
+              .eq('id', existingProfessional.id);
+          } else {
+            await supabase
+              .from('professionals')
+              .insert({
+                user_id: selectedAdminId,
+                clinic_id: newClinic.id,
+                name: adminProfile.full_name,
+                email: adminProfile.email,
+                status: 'active',
+              });
+          }
+        }
+      }
+
+      return newClinic;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['allClinics'] });
+      queryClient.invalidateQueries({ queryKey: ['allUsers'] });
+      toast.success('Clínica criada com sucesso!');
+      setIsClinicDialogOpen(false);
+      setClinicFormData({ name: '', cnpj: '', email: '', phone: '', address: '' });
+      setSelectedAdminId(null);
+    },
+    onError: (error) => {
+      console.error('Error creating clinic:', error);
+      toast.error('Erro ao criar clínica. Verifique os dados e tente novamente.');
+    },
+  });
+
   const handleCreateClinic = (e: React.FormEvent) => {
     e.preventDefault();
     const cnpjNumbers = clinicFormData.cnpj.replace(/\D/g, '');
@@ -141,9 +245,11 @@ export default function SystemAdmin() {
       toast.error('CNPJ deve ter 14 dígitos');
       return;
     }
-    addClinic(clinicFormData);
-    setIsClinicDialogOpen(false);
-    setClinicFormData({ name: '', cnpj: '' });
+    if (!selectedAdminId) {
+      toast.error('Selecione um administrador para a clínica');
+      return;
+    }
+    createClinicWithAdminMutation.mutate();
   };
 
   const handleSelectClinicAdmin = (userId: string) => {
@@ -229,22 +335,23 @@ export default function SystemAdmin() {
                   Nova Clínica
                 </Button>
               </DialogTrigger>
-              <DialogContent>
+              <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
-                  <DialogTitle>Criar Nova Clínica</DialogTitle>
+                  <DialogTitle>Cadastrar Nova Clínica</DialogTitle>
                 </DialogHeader>
                 <form onSubmit={handleCreateClinic} className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="clinicName">Nome da Clínica</Label>
+                    <Label htmlFor="clinicName">Nome da Clínica *</Label>
                     <Input
                       id="clinicName"
                       value={clinicFormData.name}
                       onChange={(e) => setClinicFormData({ ...clinicFormData, name: e.target.value })}
+                      placeholder="Nome da clínica"
                       required
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="clinicCnpj">CNPJ</Label>
+                    <Label htmlFor="clinicCnpj">CNPJ *</Label>
                     <div className="relative">
                       <FileText className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                       <Input
@@ -258,12 +365,113 @@ export default function SystemAdmin() {
                       />
                     </div>
                   </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="clinicEmail">E-mail</Label>
+                      <Input
+                        id="clinicEmail"
+                        type="email"
+                        value={clinicFormData.email}
+                        onChange={(e) => setClinicFormData({ ...clinicFormData, email: e.target.value })}
+                        placeholder="contato@clinica.com"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="clinicPhone">Telefone</Label>
+                      <Input
+                        id="clinicPhone"
+                        value={clinicFormData.phone}
+                        onChange={(e) => setClinicFormData({ ...clinicFormData, phone: e.target.value })}
+                        placeholder="(00) 00000-0000"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="clinicAddress">Endereço</Label>
+                    <Input
+                      id="clinicAddress"
+                      value={clinicFormData.address}
+                      onChange={(e) => setClinicFormData({ ...clinicFormData, address: e.target.value })}
+                      placeholder="Endereço completo"
+                    />
+                  </div>
+                  
+                  {/* Admin Selection */}
+                  <div className="space-y-2">
+                    <Label>Administrador da Clínica *</Label>
+                    <p className="text-sm text-muted-foreground">
+                      Selecione o usuário que será o administrador desta clínica:
+                    </p>
+                    {usersLoading ? (
+                      <div className="flex justify-center py-4">
+                        <Loader2 className="w-6 h-6 animate-spin" />
+                      </div>
+                    ) : (
+                      <div className="space-y-2 max-h-48 overflow-y-auto border rounded-lg p-2">
+                        {usersData?.filter(u => !u.role || u.role !== 'system_admin').map((userData) => (
+                          <div
+                            key={userData.profile.id}
+                            className={`flex items-center justify-between p-3 rounded-lg border cursor-pointer transition-colors ${
+                              selectedAdminId === userData.profile.user_id 
+                                ? 'bg-primary/10 border-primary' 
+                                : 'hover:bg-accent'
+                            }`}
+                            onClick={() => setSelectedAdminId(userData.profile.user_id)}
+                          >
+                            <div>
+                              <p className="font-medium">{userData.profile.full_name}</p>
+                              <p className="text-sm text-muted-foreground">{userData.profile.email}</p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {userData.role && (
+                                <Badge variant="secondary">{userData.role}</Badge>
+                              )}
+                              {userData.profile.clinic_id && (
+                                <Badge variant="outline">Já vinculado</Badge>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                        {(!usersData || usersData.filter(u => !u.role || u.role !== 'system_admin').length === 0) && (
+                          <p className="text-center text-sm text-muted-foreground py-4">
+                            Nenhum usuário disponível para seleção
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {selectedAdminId && (
+                      <p className="text-sm text-primary">
+                        ✓ Administrador selecionado: {usersData?.find(u => u.profile.user_id === selectedAdminId)?.profile.full_name}
+                      </p>
+                    )}
+                  </div>
+
                   <div className="flex gap-3 pt-4">
-                    <Button type="button" variant="outline" onClick={() => setIsClinicDialogOpen(false)} className="flex-1">
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      onClick={() => {
+                        setIsClinicDialogOpen(false);
+                        setClinicFormData({ name: '', cnpj: '', email: '', phone: '', address: '' });
+                        setSelectedAdminId(null);
+                      }} 
+                      className="flex-1"
+                    >
                       Cancelar
                     </Button>
-                    <Button type="submit" className="flex-1 gradient-primary text-primary-foreground">
-                      Criar Clínica
+                    <Button 
+                      type="submit" 
+                      className="flex-1 gradient-primary text-primary-foreground"
+                      disabled={createClinicWithAdminMutation.isPending}
+                    >
+                      {createClinicWithAdminMutation.isPending ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Criando...
+                        </>
+                      ) : (
+                        'Criar Clínica'
+                      )}
                     </Button>
                   </div>
                 </form>
