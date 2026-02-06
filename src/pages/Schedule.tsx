@@ -255,43 +255,43 @@ export default function Schedule() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>Início</Label>
-                    <Select
-                      value={formData.start_time}
-                      onValueChange={(value) => setFormData({ ...formData, start_time: value })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {timeSlots.map((time) => (
-                          <SelectItem key={time} value={time}>
-                            {time}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Término</Label>
-                    <Select
-                      value={formData.end_time}
-                      onValueChange={(value) => setFormData({ ...formData, end_time: value })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {timeSlots.map((time) => (
-                          <SelectItem key={time} value={time}>
-                            {time}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
+                   <div className="space-y-2">
+                     <Label>Início</Label>
+                     <Select
+                       value={formData.start_time}
+                       onValueChange={(value) => setFormData({ ...formData, start_time: value })}
+                     >
+                       <SelectTrigger>
+                         <SelectValue placeholder={formData.start_time} />
+                       </SelectTrigger>
+                       <SelectContent>
+                         {timeSlots.map((time) => (
+                           <SelectItem key={time} value={time}>
+                             {time}
+                           </SelectItem>
+                         ))}
+                       </SelectContent>
+                     </Select>
+                   </div>
+                   <div className="space-y-2">
+                     <Label>Término</Label>
+                     <Select
+                       value={formData.end_time}
+                       onValueChange={(value) => setFormData({ ...formData, end_time: value })}
+                     >
+                       <SelectTrigger>
+                         <SelectValue placeholder={formData.end_time} />
+                       </SelectTrigger>
+                       <SelectContent>
+                         {timeSlots.map((time) => (
+                           <SelectItem key={time} value={time}>
+                             {time}
+                           </SelectItem>
+                         ))}
+                       </SelectContent>
+                     </Select>
+                   </div>
+                 </div>
 
                 <div className="space-y-2">
                   <Label>Status</Label>
