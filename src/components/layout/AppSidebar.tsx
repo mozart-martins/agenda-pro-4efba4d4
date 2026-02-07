@@ -27,7 +27,7 @@ const menuItems = [
 ];
 
 const systemAdminMenuItems = [
-  { title: 'Gestão do Sistema', url: '/admin', icon: Shield },
+  { title: 'Clínicas', url: '/admin', icon: Shield },
 ];
 
 export function AppSidebar() {
@@ -97,9 +97,9 @@ export function AppSidebar() {
 
         {isSystemAdmin && (
           <SidebarGroup className="mt-4">
-            <SidebarGroupLabel className="text-sidebar-foreground/50 text-xs font-medium uppercase tracking-wider px-3 mb-2">
-              Administração
-            </SidebarGroupLabel>
+          <SidebarGroupLabel className="text-sidebar-foreground/50 text-xs font-medium uppercase tracking-wider px-3 mb-2">
+            Administração do Sistema
+          </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
                 {systemAdminMenuItems.map((item) => (
