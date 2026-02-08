@@ -148,6 +148,14 @@ export default function SystemAdmin() {
           .insert({ user_id: userId, clinic_id: clinicId, role: 'clinic_admin' });
         if (error) throw error;
       }
+
+      // Update professional status to "active" when role is assigned
+      const { error: statusError } = await supabase
+        .from('professionals')
+        .update({ status: 'active' })
+        .eq('user_id', userId)
+        .eq('clinic_id', clinicId);
+      if (statusError) throw statusError;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['allUsers'] });
