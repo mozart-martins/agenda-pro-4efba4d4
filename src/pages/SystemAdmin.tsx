@@ -37,6 +37,7 @@ interface Profile {
 interface UserWithRole {
   profile: Profile;
   role: string | null;
+  roleClinicId: string | null;
 }
 
 export default function SystemAdmin() {
@@ -102,12 +103,21 @@ export default function SystemAdmin() {
       
       if (rolesError) throw rolesError;
 
-      return (profiles as Profile[]).map(profile => ({
-        profile,
-        role: roles.find(r => r.user_id === profile.user_id)?.role || null,
-      })) as UserWithRole[];
+      return (profiles as Profile[]).map(profile => {
+        const userRole = roles.find(r => r.user_id === profile.user_id);
+        return {
+          profile,
+          role: userRole?.role || null,
+          roleClinicId: userRole?.clinic_id || null,
+        };
+      });
     },
   });
+
+  // Get clinic admin by checking user_roles.clinic_id instead of profile.clinic_id
+  const getClinicAdmin = (clinicId: string) => {
+    return usersData?.find(u => u.role === 'clinic_admin' && u.roleClinicId === clinicId) || null;
+  };
 
   const setClinicAdminMutation = useMutation({
     mutationFn: async ({ userId, clinicId, professionalClinicId }: { userId: string; clinicId: string; professionalClinicId: string }) => {
@@ -399,9 +409,9 @@ export default function SystemAdmin() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {clinics.map((clinic) => {
-                  const clinicUsers = getUsersForClinic(clinic.id);
-                  const clinicAdmin = clinicUsers.find(u => u.role === 'clinic_admin');
+                  {clinics.map((clinic) => {
+                    const clinicUsers = getUsersForClinic(clinic.id);
+                    const clinicAdmin = getClinicAdmin(clinic.id);
                   return (
                     <TableRow key={clinic.id}>
                       <TableCell className="font-medium">{clinic.name}</TableCell>
