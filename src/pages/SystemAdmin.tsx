@@ -427,7 +427,22 @@ export default function SystemAdmin() {
                       <TableCell>{clinicUsers.length}</TableCell>
                       <TableCell>
                         {clinicAdmin ? (
-                          <Badge variant="default">{clinicAdmin.profile.full_name}</Badge>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="default">{clinicAdmin.profile.full_name}</Badge>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6 text-destructive hover:text-destructive"
+                              onClick={() => {
+                                if (window.confirm(`Remover ${clinicAdmin.profile.full_name} como administrador de ${clinic.name}?`)) {
+                                  removeClinicAdminMutation.mutate({ userId: clinicAdmin.profile.user_id, clinicId: clinic.id });
+                                }
+                              }}
+                              disabled={removeClinicAdminMutation.isPending}
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </div>
                         ) : (
                           <Badge variant="outline">Sem admin</Badge>
                         )}
