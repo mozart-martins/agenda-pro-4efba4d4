@@ -21,7 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Plus, Building2, Users, Loader2, FileText, UserCog } from 'lucide-react';
+import { Plus, Building2, Users, Loader2, FileText, UserCog, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -166,6 +166,27 @@ export default function SystemAdmin() {
     onError: (error) => {
       console.error('Error setting clinic admin:', error);
       toast.error('Erro ao definir administrador');
+    },
+  });
+
+  const removeClinicAdminMutation = useMutation({
+    mutationFn: async ({ userId, clinicId }: { userId: string; clinicId: string }) => {
+      const { error } = await supabase
+        .from('user_roles')
+        .delete()
+        .eq('user_id', userId)
+        .eq('clinic_id', clinicId)
+        .eq('role', 'clinic_admin');
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['allUsers'] });
+      queryClient.invalidateQueries({ queryKey: ['clinicProfessionals', selectedClinicId] });
+      toast.success('Administrador removido com sucesso!');
+    },
+    onError: (error) => {
+      console.error('Error removing clinic admin:', error);
+      toast.error('Erro ao remover administrador');
     },
   });
 
@@ -427,7 +448,22 @@ export default function SystemAdmin() {
                       <TableCell>{clinicUsers.length}</TableCell>
                       <TableCell>
                         {clinicAdmin ? (
-                          <Badge variant="default">{clinicAdmin.profile.full_name}</Badge>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="default">{clinicAdmin.profile.full_name}</Badge>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6 text-destructive hover:text-destructive"
+                              onClick={() => {
+                                if (window.confirm(`Remover ${clinicAdmin.profile.full_name} como administrador de ${clinic.name}?`)) {
+                                  removeClinicAdminMutation.mutate({ userId: clinicAdmin.profile.user_id, clinicId: clinic.id });
+                                }
+                              }}
+                              disabled={removeClinicAdminMutation.isPending}
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </div>
                         ) : (
                           <Badge variant="outline">Sem admin</Badge>
                         )}
