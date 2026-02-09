@@ -169,6 +169,27 @@ export default function SystemAdmin() {
     },
   });
 
+  const removeClinicAdminMutation = useMutation({
+    mutationFn: async ({ userId, clinicId }: { userId: string; clinicId: string }) => {
+      const { error } = await supabase
+        .from('user_roles')
+        .delete()
+        .eq('user_id', userId)
+        .eq('clinic_id', clinicId)
+        .eq('role', 'clinic_admin');
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['allUsers'] });
+      queryClient.invalidateQueries({ queryKey: ['clinicProfessionals', selectedClinicId] });
+      toast.success('Administrador removido com sucesso!');
+    },
+    onError: (error) => {
+      console.error('Error removing clinic admin:', error);
+      toast.error('Erro ao remover administrador');
+    },
+  });
+
   const formatCnpj = (value: string) => {
     const numbers = value.replace(/\D/g, '');
     if (numbers.length <= 14) {
