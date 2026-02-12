@@ -21,7 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Plus, Building2, Users, Loader2, FileText, UserCog } from 'lucide-react';
+import { Plus, Building2, Users, Loader2, FileText, UserCog, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -37,6 +37,7 @@ interface Profile {
 interface UserWithRole {
   profile: Profile;
   role: string | null;
+  roleClinicId: string | null;
 }
 
 export default function SystemAdmin() {
@@ -53,7 +54,39 @@ export default function SystemAdmin() {
     address: '',
   });
 
-  // Fetch all profiles with their roles
+  // Fetch professionals for the selected clinic (for setting clinic admin)
+  const { data: clinicProfessionals, isLoading: professionalsLoading } = useQuery({
+    queryKey: ['clinicProfessionals', selectedClinicId],
+    queryFn: async () => {
+      if (!selectedClinicId) return [];
+      
+      // Fetch professionals that belong to the selected clinic
+      const { data: professionals, error: professionalsError } = await supabase
+        .from('professionals')
+        .select('*')
+        .eq('clinic_id', selectedClinicId)
+        .eq('active', true)
+        .order('name');
+      
+      if (professionalsError) throw professionalsError;
+
+      // Fetch roles for these professionals
+      const { data: roles, error: rolesError } = await supabase
+        .from('user_roles')
+        .select('*')
+        .eq('clinic_id', selectedClinicId);
+      
+      if (rolesError) throw rolesError;
+
+      return (professionals || []).map(professional => ({
+        professional,
+        role: roles?.find(r => r.user_id === professional.user_id)?.role || null,
+      }));
+    },
+    enabled: !!selectedClinicId,
+  });
+
+  // Fetch all profiles with their roles (for the users table view)
   const { data: usersData, isLoading: usersLoading } = useQuery({
     queryKey: ['allUsers'],
     queryFn: async () => {
@@ -70,15 +103,29 @@ export default function SystemAdmin() {
       
       if (rolesError) throw rolesError;
 
-      return (profiles as Profile[]).map(profile => ({
-        profile,
-        role: roles.find(r => r.user_id === profile.user_id)?.role || null,
-      })) as UserWithRole[];
+      return (profiles as Profile[]).map(profile => {
+        const userRole = roles.find(r => r.user_id === profile.user_id);
+        return {
+          profile,
+          role: userRole?.role || null,
+          roleClinicId: userRole?.clinic_id || null,
+        };
+      });
     },
   });
 
+  // Get clinic admin by checking user_roles.clinic_id instead of profile.clinic_id
+  const getClinicAdmin = (clinicId: string) => {
+    return usersData?.find(u => u.role === 'clinic_admin' && u.roleClinicId === clinicId) || null;
+  };
+
   const setClinicAdminMutation = useMutation({
-    mutationFn: async ({ userId, clinicId }: { userId: string; clinicId: string }) => {
+    mutationFn: async ({ userId, clinicId, professionalClinicId }: { userId: string; clinicId: string; professionalClinicId: string }) => {
+      // VALIDATION: Ensure the professional belongs to the target clinic
+      if (professionalClinicId !== clinicId) {
+        throw new Error('Profissional não pertence a esta clínica');
+      }
+
       // First, check if user already has a role for this clinic
       const { data: existingRole } = await supabase
         .from('user_roles')
@@ -102,21 +149,44 @@ export default function SystemAdmin() {
         if (error) throw error;
       }
 
-      // Update user's profile to this clinic
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .update({ clinic_id: clinicId })
-        .eq('user_id', userId);
-      if (profileError) throw profileError;
+      // Update professional status to "active" when role is assigned
+      const { error: statusError } = await supabase
+        .from('professionals')
+        .update({ status: 'active' })
+        .eq('user_id', userId)
+        .eq('clinic_id', clinicId);
+      if (statusError) throw statusError;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['allUsers'] });
+      queryClient.invalidateQueries({ queryKey: ['clinicProfessionals', selectedClinicId] });
       toast.success('Administrador da clínica definido com sucesso!');
       setIsUserDialogOpen(false);
     },
     onError: (error) => {
       console.error('Error setting clinic admin:', error);
       toast.error('Erro ao definir administrador');
+    },
+  });
+
+  const removeClinicAdminMutation = useMutation({
+    mutationFn: async ({ userId, clinicId }: { userId: string; clinicId: string }) => {
+      const { error } = await supabase
+        .from('user_roles')
+        .delete()
+        .eq('user_id', userId)
+        .eq('clinic_id', clinicId)
+        .eq('role', 'clinic_admin');
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['allUsers'] });
+      queryClient.invalidateQueries({ queryKey: ['clinicProfessionals', selectedClinicId] });
+      toast.success('Administrador removido com sucesso!');
+    },
+    onError: (error) => {
+      console.error('Error removing clinic admin:', error);
+      toast.error('Erro ao remover administrador');
     },
   });
 
@@ -176,9 +246,14 @@ export default function SystemAdmin() {
     createClinicMutation.mutate();
   };
 
-  const handleSelectClinicAdmin = (userId: string) => {
-    if (!selectedClinicId) return;
-    setClinicAdminMutation.mutate({ userId, clinicId: selectedClinicId });
+  const handleSelectClinicAdmin = (professional: { user_id: string | null; clinic_id: string | null }) => {
+    if (!selectedClinicId || !professional.user_id || !professional.clinic_id) return;
+    
+    setClinicAdminMutation.mutate({ 
+      userId: professional.user_id, 
+      clinicId: selectedClinicId,
+      professionalClinicId: professional.clinic_id,
+    });
   };
 
   const getClinicName = (clinicId: string) => {
@@ -363,9 +438,9 @@ export default function SystemAdmin() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {clinics.map((clinic) => {
-                  const clinicUsers = getUsersForClinic(clinic.id);
-                  const clinicAdmin = clinicUsers.find(u => u.role === 'clinic_admin');
+                  {clinics.map((clinic) => {
+                    const clinicUsers = getUsersForClinic(clinic.id);
+                    const clinicAdmin = getClinicAdmin(clinic.id);
                   return (
                     <TableRow key={clinic.id}>
                       <TableCell className="font-medium">{clinic.name}</TableCell>
@@ -373,7 +448,22 @@ export default function SystemAdmin() {
                       <TableCell>{clinicUsers.length}</TableCell>
                       <TableCell>
                         {clinicAdmin ? (
-                          <Badge variant="default">{clinicAdmin.profile.full_name}</Badge>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="default">{clinicAdmin.profile.full_name}</Badge>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6 text-destructive hover:text-destructive"
+                              onClick={() => {
+                                if (window.confirm(`Remover ${clinicAdmin.profile.full_name} como administrador de ${clinic.name}?`)) {
+                                  removeClinicAdminMutation.mutate({ userId: clinicAdmin.profile.user_id, clinicId: clinic.id });
+                                }
+                              }}
+                              disabled={removeClinicAdminMutation.isPending}
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </div>
                         ) : (
                           <Badge variant="outline">Sem admin</Badge>
                         )}
@@ -394,34 +484,42 @@ export default function SystemAdmin() {
                             </DialogHeader>
                             <div className="space-y-4">
                               <p className="text-sm text-muted-foreground">
-                                Selecione um usuário para ser o administrador desta clínica:
+                                Selecione um profissional desta clínica para ser o administrador:
                               </p>
-                              {usersLoading ? (
+                              {professionalsLoading ? (
                                 <div className="flex justify-center py-4">
                                   <Loader2 className="w-6 h-6 animate-spin" />
                                 </div>
-                              ) : (
+                              ) : clinicProfessionals && clinicProfessionals.length > 0 ? (
                                 <div className="space-y-2 max-h-64 overflow-y-auto">
-                                  {usersData?.map((userData) => (
-                                    <div
-                                      key={userData.profile.id}
-                                      className="flex items-center justify-between p-3 rounded-lg border hover:bg-accent cursor-pointer"
-                                      onClick={() => handleSelectClinicAdmin(userData.profile.user_id)}
-                                    >
-                                      <div>
-                                        <p className="font-medium">{userData.profile.full_name}</p>
-                                        <p className="text-sm text-muted-foreground">{userData.profile.email}</p>
+                                  {clinicProfessionals
+                                    .filter(item => item.professional.user_id) // Only show professionals with user_id
+                                    .map((item) => (
+                                      <div
+                                        key={item.professional.id}
+                                        className="flex items-center justify-between p-3 rounded-lg border hover:bg-accent cursor-pointer"
+                                        onClick={() => handleSelectClinicAdmin(item.professional)}
+                                      >
+                                        <div>
+                                          <p className="font-medium">{item.professional.name}</p>
+                                          <p className="text-sm text-muted-foreground">{item.professional.email}</p>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                          {item.role && (
+                                            <Badge variant="secondary">
+                                              {item.role === 'clinic_admin' ? 'Admin' : 
+                                               item.role === 'professional' ? 'Profissional' : 
+                                               item.role === 'receptionist' ? 'Recepcionista' : item.role}
+                                            </Badge>
+                                          )}
+                                        </div>
                                       </div>
-                                      <div className="flex items-center gap-2">
-                                        {userData.role && (
-                                          <Badge variant="secondary">{userData.role}</Badge>
-                                        )}
-                                        {userData.profile.clinic_id !== clinic.id && (
-                                          <Badge variant="outline">Outra clínica</Badge>
-                                        )}
-                                      </div>
-                                    </div>
-                                  ))}
+                                    ))}
+                                </div>
+                              ) : (
+                                <div className="text-center py-4 text-muted-foreground">
+                                  <p>Nenhum profissional com conta vinculada encontrado nesta clínica.</p>
+                                  <p className="text-sm mt-1">Profissionais precisam ter uma conta de usuário para serem definidos como admin.</p>
                                 </div>
                               )}
                             </div>
