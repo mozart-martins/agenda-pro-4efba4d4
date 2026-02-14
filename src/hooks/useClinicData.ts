@@ -271,52 +271,48 @@ export function useUserRoles() {
     mutationFn: async ({ userId, role }: { userId: string; role: UserRole['role'] }) => {
       if (!clinicId) throw new Error('No clinic');
       
-      // Check if user already has a role
-      const { data: existingRole } = await supabase
-        .from('user_roles')
-        .select('id')
-        .eq('user_id', userId)
-        .eq('clinic_id', clinicId)
-        .single();
+      const response = await supabase.functions.invoke('manage-role', {
+        body: {
+          action: 'set',
+          target_user_id: userId,
+          clinic_id: clinicId,
+          role,
+        },
+      });
 
-      if (existingRole) {
-        // Update existing role
-        const { error } = await supabase
-          .from('user_roles')
-          .update({ role })
-          .eq('id', existingRole.id);
-        if (error) throw error;
-      } else {
-        // Insert new role
-        const { error } = await supabase
-          .from('user_roles')
-          .insert({ user_id: userId, clinic_id: clinicId, role });
-        if (error) throw error;
-      }
+      if (response.error) throw new Error(response.error.message);
+      if (response.data?.error) throw new Error(response.data.error);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['userRoles', clinicId] });
       toast.success('Permissão atualizada com sucesso!');
     },
-    onError: () => {
-      toast.error('Erro ao atualizar permissão');
+    onError: (error) => {
+      toast.error(error.message || 'Erro ao atualizar permissão');
     },
   });
 
   const deleteRoleMutation = useMutation({
-    mutationFn: async (roleId: string) => {
-      const { error } = await supabase
-        .from('user_roles')
-        .delete()
-        .eq('id', roleId);
-      if (error) throw error;
+    mutationFn: async ({ userId }: { userId: string }) => {
+      if (!clinicId) throw new Error('No clinic');
+
+      const response = await supabase.functions.invoke('manage-role', {
+        body: {
+          action: 'remove',
+          target_user_id: userId,
+          clinic_id: clinicId,
+        },
+      });
+
+      if (response.error) throw new Error(response.error.message);
+      if (response.data?.error) throw new Error(response.data.error);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['userRoles', clinicId] });
       toast.success('Permissão removida!');
     },
-    onError: () => {
-      toast.error('Erro ao remover permissão');
+    onError: (error) => {
+      toast.error(error.message || 'Erro ao remover permissão');
     },
   });
 
