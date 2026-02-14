@@ -120,42 +120,21 @@ export default function SystemAdmin() {
   };
 
   const setClinicAdminMutation = useMutation({
-    mutationFn: async ({ userId, clinicId, professionalClinicId }: { userId: string; clinicId: string; professionalClinicId: string }) => {
-      // VALIDATION: Ensure the professional belongs to the target clinic
-      if (professionalClinicId !== clinicId) {
-        throw new Error('Profissional não pertence a esta clínica');
-      }
+    mutationFn: async ({ userId, clinicId }: { userId: string; clinicId: string }) => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('Não autenticado');
 
-      // First, check if user already has a role for this clinic
-      const { data: existingRole } = await supabase
-        .from('user_roles')
-        .select('id')
-        .eq('user_id', userId)
-        .eq('clinic_id', clinicId)
-        .single();
+      const response = await supabase.functions.invoke('manage-role', {
+        body: {
+          action: 'set',
+          target_user_id: userId,
+          clinic_id: clinicId,
+          role: 'clinic_admin',
+        },
+      });
 
-      if (existingRole) {
-        // Update existing role
-        const { error } = await supabase
-          .from('user_roles')
-          .update({ role: 'clinic_admin' })
-          .eq('id', existingRole.id);
-        if (error) throw error;
-      } else {
-        // Insert new role
-        const { error } = await supabase
-          .from('user_roles')
-          .insert({ user_id: userId, clinic_id: clinicId, role: 'clinic_admin' });
-        if (error) throw error;
-      }
-
-      // Update professional status to "active" when role is assigned
-      const { error: statusError } = await supabase
-        .from('professionals')
-        .update({ status: 'active' })
-        .eq('user_id', userId)
-        .eq('clinic_id', clinicId);
-      if (statusError) throw statusError;
+      if (response.error) throw new Error(response.error.message);
+      if (response.data?.error) throw new Error(response.data.error);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['allUsers'] });
@@ -165,19 +144,25 @@ export default function SystemAdmin() {
     },
     onError: (error) => {
       console.error('Error setting clinic admin:', error);
-      toast.error('Erro ao definir administrador');
+      toast.error(error.message || 'Erro ao definir administrador');
     },
   });
 
   const removeClinicAdminMutation = useMutation({
     mutationFn: async ({ userId, clinicId }: { userId: string; clinicId: string }) => {
-      const { error } = await supabase
-        .from('user_roles')
-        .delete()
-        .eq('user_id', userId)
-        .eq('clinic_id', clinicId)
-        .eq('role', 'clinic_admin');
-      if (error) throw error;
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('Não autenticado');
+
+      const response = await supabase.functions.invoke('manage-role', {
+        body: {
+          action: 'remove',
+          target_user_id: userId,
+          clinic_id: clinicId,
+        },
+      });
+
+      if (response.error) throw new Error(response.error.message);
+      if (response.data?.error) throw new Error(response.data.error);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['allUsers'] });
@@ -186,7 +171,7 @@ export default function SystemAdmin() {
     },
     onError: (error) => {
       console.error('Error removing clinic admin:', error);
-      toast.error('Erro ao remover administrador');
+      toast.error(error.message || 'Erro ao remover administrador');
     },
   });
 
@@ -247,12 +232,11 @@ export default function SystemAdmin() {
   };
 
   const handleSelectClinicAdmin = (professional: { user_id: string | null; clinic_id: string | null }) => {
-    if (!selectedClinicId || !professional.user_id || !professional.clinic_id) return;
+    if (!selectedClinicId || !professional.user_id) return;
     
     setClinicAdminMutation.mutate({ 
       userId: professional.user_id, 
       clinicId: selectedClinicId,
-      professionalClinicId: professional.clinic_id,
     });
   };
 

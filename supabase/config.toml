@@ -1,1 +1,7 @@
 project_id = "ymbtftflpswmbxxedcqy"
+
+[functions.manage-role]
+verify_jwt = false
+
+[functions.validate-access]
+verify_jwt = false
